@@ -10,7 +10,7 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { SMAAPass } from 'three/addons/postprocessing/SMAAPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { Reflector } from 'three/addons/objects/Reflector.js';
-import { initOrbit } from './orbit-hero.js?v=20261120182354';
+import { initOrbit } from './orbit-hero.js?v=20261128171900';
 
 const F = window.F3D, reduce = F.reduce;
 const $ = s => document.querySelector(s);
@@ -33,7 +33,7 @@ if (window.Lenis && (!reduce || touchDev)){
   gsap.ticker.lagSmoothing(0);
   lenis.stop(); F.lenis = lenis;
 }
-const BUILD = '20261120182354';
+const BUILD = '20261128171900';
 const scrollToEl = (t, dur = 1.6) => lenis ? lenis.scrollTo(t, { duration: dur, easing: easeIO }) : (typeof t === 'number' ? scrollTo(0, t) : t.scrollIntoView());
 document.querySelectorAll('a[href^="#"]').forEach(a => a.addEventListener('click', e => { const t = document.querySelector(a.getAttribute('href')); if (t){ e.preventDefault(); scrollToEl(t); } }));
 
@@ -119,7 +119,7 @@ function finishLoader(){
   if (finished) return; finished = true; target = 1;
   setTimeout(() => {
     gsap.ticker.remove(loTick); loN.textContent = '100'; loBar.style.transform = 'scaleX(1)';
-    $('#loader').classList.add('done'); lenis && lenis.start(); scrollTo(0, 0);
+    document.documentElement.classList.remove('no-3d'); const ld = $('#loader'); ld && ld.classList.add('done'); lenis && lenis.start(); scrollTo(0, 0);
     setTimeout(() => orbit.start(), 350);
     // the two heavy models: desktop fetches them behind the banner; phones only when the monitor section gets close
     if (!mobile){ setTimeout(() => loadShatter(), 600); setTimeout(loadDeferred, 2500); }
@@ -127,7 +127,7 @@ function finishLoader(){
       const io = new IntersectionObserver(es => { if (es.some(e => e.isIntersecting)){ io.disconnect(); loadShatter(); loadDeferred(); } }, { rootMargin: '150% 0px 150% 0px' });
       io.observe($('#dive-stage'));
     }
-    setTimeout(() => $('#loader').remove(), 1300);
+    setTimeout(() => { const l = $('#loader'); l && l.remove(); }, 1300);
     ScrollTrigger.refresh();
     setTimeout(warmLater, 1600);   // after the banner intro has started
   }, 200);

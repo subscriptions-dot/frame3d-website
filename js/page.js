@@ -6,6 +6,26 @@
   const fine = matchMedia('(hover: hover) and (pointer: fine)').matches;
   window.F3D = { reduce, fine, vel: 0, mouse: {x: innerWidth / 2, y: innerHeight / 2, nx: 0, ny: 0} };
 
+  // Loader watchdog. The 3D module lifts the loader itself; if that module never runs (WebGL refused,
+  // an import blocked, an older browser engine), the page used to sit at "0" forever. Seen in a VR
+  // browser on Quest. So: no WebGL at all lifts it at once; otherwise after 6 s at most, and the page
+  // carries on without the 3D banner.
+  window.addEventListener('error', e => { F3D.err = String(e.message || e.type); }, true);
+  let gl = null;
+  try { const c = document.createElement('canvas'); gl = c.getContext('webgl2') || c.getContext('webgl'); } catch (e) {}
+  if (gl) { const lose = gl.getExtension('WEBGL_lose_context'); lose && lose.loseContext(); }
+  F3D.webgl = !!gl;
+  function liftLoader(){
+    const l = document.getElementById('loader');
+    if (!l || l.classList.contains('done')) return;
+    document.documentElement.classList.add('no-3d');
+    l.classList.add('done');
+    if (F3D.lenis) F3D.lenis.start();
+    setTimeout(() => l.remove(), 1300);
+  }
+  F3D.liftLoader = liftLoader;
+  addEventListener('DOMContentLoaded', () => setTimeout(liftLoader, gl ? 6000 : 300));
+
   document.querySelectorAll('[data-roll]').forEach(el => {
     const t = el.textContent; el.textContent = ''; el.setAttribute('aria-label', t);
     [...t].forEach((c, i) => { const ch = document.createElement('span'); ch.className = 'ch'; ch.style.setProperty('--i', i); ch.setAttribute('aria-hidden', 'true'); ch.innerHTML = '<span></span><span></span>'; ch.children[0].textContent = c; ch.children[1].textContent = c; el.appendChild(ch); });
