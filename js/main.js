@@ -10,7 +10,7 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { SMAAPass } from 'three/addons/postprocessing/SMAAPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { Reflector } from 'three/addons/objects/Reflector.js';
-import { initOrbit } from './orbit-hero.js?v=20261203120504';
+import { initOrbit } from './orbit-hero.js?v=20261203121518';
 
 const F = window.F3D, reduce = F.reduce;
 const $ = s => document.querySelector(s);
@@ -33,12 +33,15 @@ if (window.Lenis && (!reduce || touchDev)){
   gsap.ticker.lagSmoothing(0);
   lenis.stop(); F.lenis = lenis;
 }
-const BUILD = '20261203120504';
+const BUILD = '20261203121518';
+// A heading that waits for its reveal must never stay hidden: a jump (anchor, hash, fast scroll) can skip
+// the trigger, so anything already at or above 88% of the screen is shown.
+function revealCheck(){ document.querySelectorAll('.rl:not(.in)').forEach(el => { if (el.getBoundingClientRect().top < innerHeight * .88) el.classList.add('in'); }); }
 const scrollToEl = (t, dur = 1.6) => lenis ? lenis.scrollTo(t, { duration: dur, easing: easeIO }) : (typeof t === 'number' ? scrollTo(0, t) : t.scrollIntoView());
 document.querySelectorAll('a[href^="#"]').forEach(a => a.addEventListener('click', e => { const t = document.querySelector(a.getAttribute('href')); if (t){ e.preventDefault(); scrollToEl(t); } }));
 
 let lastY = 0; const hdr = $('#hdr');
-ScrollTrigger.create({ start: 0, end: 'max', onUpdate: self => { const y = self.scroll(); hdr.classList.toggle('hide', y > 160 && y > lastY && !document.body.classList.contains('menu-open')); lastY = y; } });
+ScrollTrigger.create({ start: 0, end: 'max', onUpdate: self => { const y = self.scroll(); hdr.classList.toggle('hide', y > 160 && y > lastY && !document.body.classList.contains('menu-open')); hdr.classList.toggle('solid', $('#top').getBoundingClientRect().bottom < 90); lastY = y; } });   // frosted once past the dark banner
 
 /* ---------------- renderer + views ---------------- */
 const canvas = $('#gl');
@@ -120,6 +123,8 @@ function finishLoader(){
   requestAnimationFrame(() => {
     gsap.ticker.remove(loTick); loN.textContent = '100'; loBar.style.transform = 'scaleX(1)';
     document.documentElement.classList.remove('no-3d'); const ld = $('#loader'); ld && ld.classList.add('done'); lenis && lenis.start(); scrollTo(0, 0);
+    let hashEl = null; try { hashEl = location.hash.length > 1 && document.querySelector(location.hash); } catch (e){}
+    if (hashEl) setTimeout(() => { lenis ? lenis.scrollTo(hashEl, { immediate: true, force: true }) : hashEl.scrollIntoView(); revealCheck(); }, 80);
     setTimeout(() => orbit.start(), 60);
     // the two heavy models (and the big deferred pictures) load only when the monitor section gets
     // close, on every device: nothing heavy competes with the first screen. Desktop starts further ahead.
@@ -210,9 +215,10 @@ const orbit = initOrbit($('#top')); window.F3D_ORBIT = orbit;   // debug handle 
 
 /* ================= STATEMENT words converge + REEL card bends and grows ================= */
 const stWords = [...document.querySelectorAll('#st-h .w')];
-stWords.forEach(w => w.style.transform = reduce ? 'none' : `translate3d(${w.dataset.dir * 28}vw,0,0)`);
+const ST_X = innerWidth < 720 ? 14 : 28;   // phones: the words start closer, so the line never looks split apart
+stWords.forEach(w => w.style.transform = reduce ? 'none' : `translate3d(${w.dataset.dir * ST_X}vw,0,0)`);
 if (!reduce) ScrollTrigger.create({ trigger: '#st-h', start: 'top bottom', end: 'center 55%', scrub: .6, onUpdate: s => {
-  const q = 1 - ease(s.progress); stWords.forEach(w => w.style.transform = `translate3d(${w.dataset.dir * q * 28}vw,0,0)`);
+  const q = 1 - ease(s.progress); stWords.forEach(w => w.style.transform = `translate3d(${w.dataset.dir * q * ST_X}vw,0,0)`);
 }});
 
 const lounge = tex(mobile ? 'assets/images/lounge_m.webp' : 'assets/images/lounge.webp'), aurora = tex(mobile ? 'assets/images/aurora_m.webp' : 'assets/images/aurora.webp');   // phones: 960 px copies
@@ -380,7 +386,7 @@ const webMat = streamed(new THREE.MeshBasicMaterial({ toneMapped: false, transpa
 const web = new THREE.InstancedMesh(box, webMat, RN * RS * 2); web.frustumCulled = false; tunScene.add(web);
 {
   const P = (k, i) => { const a = (i + (k % 2) * .5) / RS * Math.PI * 2; return new THREE.Vector3(Math.cos(a) * RR, Math.sin(a) * RR, k * RGAP); };
-  const up = new THREE.Vector3(0, 0, 1), cPink = new THREE.Color('#FF4FB8').multiplyScalar(1.6), cCyan = new THREE.Color('#4CC9F0').multiplyScalar(1.6);
+  const up = new THREE.Vector3(0, 0, 1), cPink = new THREE.Color('#2F80FF').multiplyScalar(1.7), cCyan = new THREE.Color('#4CC9F0').multiplyScalar(1.6);
   let n = 0;
   for (let k = 0; k < RN; k++) for (let i = 0; i < RS; i++){
     [[P(k, i), P(k, i + 1)], [P(k, i), P(k + 1, i)]].forEach(([p0, p1], j) => {
@@ -412,13 +418,13 @@ tunLogo.add(lk1, lk2, lk3, new THREE.AmbientLight('#b8c4ff', .55));
 const shadowTex = canvasTex(128, 128, (g, W, H) => { const gr = g.createRadialGradient(W / 2, H / 2, 0, W / 2, H / 2, W / 2); gr.addColorStop(0, 'rgba(0,0,0,.75)'); gr.addColorStop(.6, 'rgba(0,0,0,.25)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(0, 0, W, H); });
 const shadow = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: shadowTex, transparent: true, depthWrite: false }));
 shadow.rotation.x = -Math.PI / 2; shadow.renderOrder = 5; tunScene.add(shadow);
-const tl1 = new THREE.PointLight('#5D58FB', 4, 0, 1.6), tl2 = new THREE.PointLight('#4CC9F0', 3.5, 0, 1.6), tl3 = new THREE.DirectionalLight('#ffffff', .22), tlP = new THREE.PointLight('#FF4FB8', 0, 0, 1.4);
+const tl1 = new THREE.PointLight('#5D58FB', 4, 0, 1.6), tl2 = new THREE.PointLight('#4CC9F0', 3.5, 0, 1.6), tl3 = new THREE.DirectionalLight('#ffffff', .22), tlP = new THREE.PointLight('#4C8DFF', 0, 0, 1.4);
 tl3.position.set(0, 2, 3); tlP.position.set(0, 0, -20); tunScene.add(tl1, tl2, tl3, tlP, new THREE.AmbientLight('#8fa0ff', .08));
-const haloTex = canvasTex(128, 128, (g, W, H) => { const gr = g.createRadialGradient(W / 2, H / 2, 0, W / 2, H / 2, W / 2); gr.addColorStop(0, 'rgba(120,140,255,.9)'); gr.addColorStop(.45, 'rgba(110,70,240,.3)'); gr.addColorStop(1, 'rgba(60,40,200,0)'); g.fillStyle = gr; g.fillRect(0, 0, W, H); });
+const haloTex = canvasTex(128, 128, (g, W, H) => { const gr = g.createRadialGradient(W / 2, H / 2, 0, W / 2, H / 2, W / 2); gr.addColorStop(0, 'rgba(120,140,255,.9)'); gr.addColorStop(.45, 'rgba(60,110,245,.3)'); gr.addColorStop(1, 'rgba(30,60,200,0)'); g.fillStyle = gr; g.fillRect(0, 0, W, H); });
 const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: haloTex, blending: THREE.AdditiveBlending, depthWrite: false, depthTest: false, transparent: true, fog: false })); halo.renderOrder = 6; tunScene.add(halo);
-const FOG0 = new THREE.Color('#070B26'), FOG1 = new THREE.Color('#12061E'), FOG2 = new THREE.Color('#7B6BFF');
+const FOG0 = new THREE.Color('#070B26'), FOG1 = new THREE.Color('#050C24'), FOG2 = new THREE.Color('#4C8DFF');   // one blue-cyan family, no magenta
 // third look: the vortex opens into light. A bright core far down the corridor that everything melts into.
-const coreTex = canvasTex(128, 128, (g, W, H) => { const gr = g.createRadialGradient(W / 2, H / 2, 0, W / 2, H / 2, W / 2); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(.2, 'rgba(240,228,255,.95)'); gr.addColorStop(.5, 'rgba(160,120,255,.55)'); gr.addColorStop(1, 'rgba(99,162,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, W, H); });
+const coreTex = canvasTex(128, 128, (g, W, H) => { const gr = g.createRadialGradient(W / 2, H / 2, 0, W / 2, H / 2, W / 2); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(.2, 'rgba(226,242,255,.95)'); gr.addColorStop(.5, 'rgba(76,160,255,.55)'); gr.addColorStop(1, 'rgba(99,162,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, W, H); });
 const core = new THREE.Sprite(new THREE.SpriteMaterial({ map: coreTex, blending: THREE.AdditiveBlending, depthWrite: false, depthTest: false, transparent: true, fog: false, opacity: 0 })); core.position.set(0, 0, -30); core.renderOrder = 4; tunScene.add(core);
 let tunMirrorOn = true;
 function placeTunnel(travel, twist, warp = 0){
@@ -464,6 +470,7 @@ function loadShatter(){ lazyGltf.load('assets/models/shatter.gltf.json', g => {
   const mk = g.scene.getObjectByName('Mark');
   if (mk){ oof.mark = mk; const boost = new THREE.Group(); mk.parent.add(boost); boost.add(mk); oof.boost = boost; const c = mk.clone(true); c.position.set(0, 0, 0); c.rotation.set(0, 0, 0); c.scale.set(1, 1, 1); tunPivot.add(c); oof.tmark = c;
     const bb = new THREE.Box3().setFromObject(c); oof.mctr = bb.getCenter(new THREE.Vector3()); const bs = bb.getSize(new THREE.Vector3()); oof.msize = Math.max(bs.x, bs.y, bs.z); }
+  oof.shards = []; disp.traverse(o => { if (/^shard_\d+$/.test(o.name)) oof.shards.push(o); });
   oof.mixer = new THREE.AnimationMixer(g.scene);
   g.animations.forEach(c => { const a = oof.mixer.clipAction(c); a.setLoop(THREE.LoopOnce); a.clampWhenFinished = true; a.play(); oof.dur = Math.max(oof.dur, c.duration); });
   oof.mixer.setTime(0);
@@ -504,7 +511,7 @@ const tLook = new THREE.Vector2();
 let wasBroke = false, breakT = -9;
 const easeO3 = x => 1 - Math.pow(1 - x, 3);
 // behind the monitor: a blue-violet glow instead of flat black
-const backGlow = new THREE.Mesh(new THREE.PlaneGeometry(26, 15), new THREE.MeshBasicMaterial({ map: canvasTex(256, 256, (g, W, H) => { const gr = g.createRadialGradient(W / 2, H / 2, 0, W / 2, H / 2, W / 2); gr.addColorStop(0, 'rgba(84,96,255,.85)'); gr.addColorStop(.4, 'rgba(96,48,210,.38)'); gr.addColorStop(1, 'rgba(20,10,60,0)'); g.fillStyle = gr; g.fillRect(0, 0, W, H); }), transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, fog: false }));
+const backGlow = new THREE.Mesh(new THREE.PlaneGeometry(26, 15), new THREE.MeshBasicMaterial({ map: canvasTex(256, 256, (g, W, H) => { const gr = g.createRadialGradient(W / 2, H / 2, 0, W / 2, H / 2, W / 2); gr.addColorStop(0, 'rgba(47,128,255,.85)'); gr.addColorStop(.4, 'rgba(70,90,240,.36)'); gr.addColorStop(1, 'rgba(10,20,60,0)'); g.fillStyle = gr; g.fillRect(0, 0, W, H); }), transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, fog: false }));
 backGlow.position.set(0, 0, -3.2); oofScene.add(backGlow);
 // extra glass: small bright splinters that burst from the screen and fly past the camera
 const NSP = mobile ? 90 : 220, spl = [];
@@ -531,7 +538,13 @@ addView($('#dive-stage'), oofScene, oofCam, function(t, dt){
   const A = seg(p, 0, .16), Bf = seg(p, .16, .66), C = seg(p, .66, .74), Dd = seg(p, .74, .96), Wd = seg(p, .2, .4);
   tLook.lerp(new THREE.Vector2(F.mouse.nx || 0, F.mouse.ny || 0), .05);
   const twist = seg(Bf, .4, .7), warp = easeIO(seg(Bf, .74, .99));   // box corridor, then vortex, then the vortex opens into light and stays that way on the monitor
-  if (oof.mixer && p > .66) oof.mixer.setTime(easeIO(Dd) * oof.dur * .999);
+  if (oof.shards && p <= .66) for (const o of oof.shards) o.visible = true;
+  if (oof.mixer && p > .66){ oof.mixer.setTime(easeIO(Dd) * oof.dur * .999);
+    // flying glass leaves the shot before it reaches the camera (it used to fill a corner, or cover the caption on phones)
+    // and a big piece near the edge of the frame is dropped before only its corner pokes in
+    const zMax = b.width < b.height ? 1.8 : 2.4;
+    for (const o of oof.shards){ o.getWorldPosition(_v); const near = _v.distanceTo(oofCam.position) < 6.5; _v.project(oofCam);
+      o.visible = o.position.z < zMax && !(near && (Math.abs(_v.x) > .85 || Math.abs(_v.y) > .85)); } }
   tunnelPose(t, easeIO(Bf) * 70 + warp * warp * 30 + t * 1.4, tLook, twist, seg(p, .64, .73), warp);
   ca.uniforms.uAmt.value = p > .16 && p < .66 ? .003 + twist * .012 : 0; ca.enabled = ca.uniforms.uAmt.value > 0;
   // hand-off: the copy in the screen disappears the moment the real mark reaches the glass
@@ -616,8 +629,8 @@ const stks = [...document.querySelectorAll('.stk')];
 const narrow = innerWidth < 720;
 // phones: fewer stickers, kept to the side margins beside the headset so none sits on the copy
 const spots = narrow ? [[-.42, -.13], [.42, -.17], [-.43, .03], [.43, .02], [-.4, .15], [.41, .14]]
-  : [[-.38, -.26], [.36, -.28], [-.44, .06], [.43, .03], [-.3, .3], [.3, .32], [-.13, -.36], [.15, .38], [.46, -.12], [-.47, .22]];
-if (narrow) stks.forEach((s, i) => { if (i >= spots.length) s.style.display = 'none'; });
+  : [[-.4, -.24], [.4, -.26], [-.42, .03], [.41, .01], [-.27, .27], [.27, .28], [-.16, .31], [.17, .32]];   // desktop: sides and lower middle; clear of the headline, the button and the edges
+stks.forEach((s, i) => { if (i >= spots.length) s.style.display = 'none'; });
 stks.forEach((s, i) => { if (!spots[i]) return; s.dataset.x = spots[i][0]; s.dataset.y = spots[i][1]; s.dataset.r = rnd(-24, 24); s.dataset.d = rnd(.4, 1.2); gsap.set(s, { xPercent: -50, yPercent: -50, scale: 0 }); });
 let stkShown = false;
 function burst(on){
@@ -642,12 +655,15 @@ if (reduce) burst(true);
 const dark = { k: 0 };
 const diveLen = () => document.getElementById('dive').offsetHeight - innerHeight;
 ScrollTrigger.create({ trigger: '#dive', start: () => 'top+=' + diveLen() * .5 + ' top', end: () => 'top+=' + diveLen() * .56 + ' top', scrub: true, onUpdate: s => dark.k = s.progress });
-const setDark = () => { const fr = $('#footer').getBoundingClientRect().top, dv = $('#dive').getBoundingClientRect().top; document.body.classList.toggle('is-dark', (dark.k > .5 && dv < 0 && fr > 70) || $('#top').getBoundingClientRect().bottom > 60); };
+const setDark = () => { const fr = $('#footer').getBoundingClientRect().top, dv = $('#dive').getBoundingClientRect().top; const db = $('#dive').getBoundingClientRect().bottom;
+  document.body.classList.toggle('is-dark', (dark.k > .5 && dv < 0 && fr > 70) || (dv < 0 && db > 70 && dive.p > .12) || $('#top').getBoundingClientRect().bottom > 60); revealCheck(); };
 setDark();
 ScrollTrigger.create({ start: 0, end: 'max', onUpdate: setDark });
 
 /* ---------------- reveals, odometers, ribbons, loop ---------------- */
 document.querySelectorAll('.rl').forEach(el => ScrollTrigger.create({ trigger: el, start: 'top 88%', once: true, onEnter: () => el.classList.add('in') }));
+addEventListener('scroll', () => requestAnimationFrame(revealCheck), {passive: true});
+addEventListener('hashchange', () => { let el = null; try { el = document.querySelector(location.hash); } catch (e){} if (el) lenis ? lenis.scrollTo(el, { duration: 1.2, easing: easeIO, offset: -40 }) : el.scrollIntoView(); });
 document.querySelectorAll('[data-odo]').forEach(el => ScrollTrigger.create({ trigger: el, start: 'top 90%', once: true, onEnter: () => el.querySelectorAll('.col').forEach(c => c.style.transform = `translateY(${-c.dataset.d}em)`) }));
 if (!reduce){
   gsap.utils.toArray('.work').forEach((c, i) => {
@@ -731,6 +747,11 @@ function ribbon(host, build){
 ribbon($('[data-ribbon="a"]'), (w, h, host) => {
   const hb = host.getBoundingClientRect(), c = reelCard.getBoundingClientRect();
   const L = c.left - hb.left, T = c.top - hb.top, R = L + c.width, B = T + c.height, H = c.height;
+  const cp = document.querySelector('.st-copy').getBoundingClientRect();
+  if (cp.top > c.bottom - 10){   // one column (phones): pass above the card, then under the paragraph, never across text
+    const Bb = cp.bottom - hb.top;
+    return [[-120, T - 34], [w * .3, T - 26], [L + c.width * .75, T - 40], [R + 60, T + H * .5], [w + 90, Bb - 30], [w * .5, Bb + 55], [-120, Bb + 85]];
+  }
   return [[-120, T - H * .55], [w * .22, T - H * .5], [L + c.width * .5, T - 60], [L - 70, T + H * .45], [L + c.width * .3, B + 60], [R + 50, B - H * .05], [w * .8, B + H * .18], [w + 120, B - H * .05]];
 });
 // b: one calm arc from the left edge to the right edge

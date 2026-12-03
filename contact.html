@@ -20,10 +20,10 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@300;400;500&family=Inter:wght@400;500&family=JetBrains+Mono:wght@400&display=swap">
-<link rel="stylesheet" href="css/pages.css?v=20261203120504">
+<link rel="stylesheet" href="css/pages.css?v=20261203121518">
 </head>
 <body>
-<script>(function(){ var r = document.documentElement, t = null; r.classList.add('js'); try { t = localStorage.getItem('f3d-theme'); } catch (e){} if (t !== 'light') r.classList.add('dark'); })();   // dark unless the visitor chose light (same key as the home page)</script>
+<script>(function(){ var r = document.documentElement, t = null; r.classList.add('js'); try { t = localStorage.getItem('f3d-theme'); } catch (e){} if (t === 'dark') r.classList.add('dark'); })();   // light unless the visitor chose dark, the same default as the home page (same key as the home page)</script>
 
 <div class="cursor" aria-hidden="true"><i class="eye r"></i><i class="eye c"></i></div>
 <header class="top wrap" id="top">
@@ -60,6 +60,13 @@ document.querySelectorAll('[data-copy]').forEach(b => b.addEventListener('click'
   // header shadow once the page moves
   const top = document.getElementById('top'), onS = () => top.classList.toggle('scrolled', scrollY > 8);
   addEventListener('scroll', onS, {passive: true}); onS();
+
+  // CSS loops (floating windows, waves, sweeps) run only while their section is on screen and the tab is visible
+  if ('IntersectionObserver' in window){
+    const po = new IntersectionObserver(es => es.forEach(x => x.target.classList.toggle('anim-off', !x.isIntersecting)), {rootMargin: '120px 0px'});
+    document.querySelectorAll('main > *').forEach(el => po.observe(el));
+  }
+  document.addEventListener('visibilitychange', () => root.classList.toggle('tab-hidden', document.hidden));
 
   // dark / light switch, remembered for the whole site
   const tb = document.getElementById('theme-btn'), syncTb = () => tb.setAttribute('aria-checked', root.classList.contains('dark'));

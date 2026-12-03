@@ -53,7 +53,9 @@
     const N = 10, trail = [];
     for (let i = 0; i < N; i++){ const d = document.createElement('i'); d.className = 'trail'; d.style.background = i % 2 ? 'var(--eye-c)' : 'var(--eye-r)'; d.style.opacity = (1 - i / N) * .5; document.body.appendChild(d); trail.push({el: d, x: 0, y: 0}); }
     const r = {x: 0, y: 0}, c = {x: 0, y: 0}; let lx = 0, ly = 0;
+    let lastMove = 0; addEventListener('pointermove', () => lastMove = performance.now(), {passive: true});
     gsap.ticker.add((time, dms) => {
+      if (performance.now() - lastMove > 1500) return;   // pointer at rest: the eyes and trail have settled, no work each frame
       const k = x => 1 - Math.pow(1 - x, Math.min(4, (dms || 16.7) / 16.7));   // same feel at 60, 120 or 144 Hz
       const m = F3D.mouse, vx = m.x - lx, vy = m.y - ly; lx = m.x; ly = m.y;
       const big = cur.classList.contains('big'), sep = big ? 0 : Math.min(10, 3 + Math.hypot(vx, vy) * .25);

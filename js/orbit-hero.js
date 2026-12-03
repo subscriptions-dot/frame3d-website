@@ -255,7 +255,7 @@ export function initOrbit(root, opts = {}){
   const dotsEl = $('.o-dots'), cnum = $('.o-cnum'), hint = $('.o-hint');
   FEAT.forEach((f, i) => { const b = document.createElement('button'); b.type = 'button'; b.setAttribute('aria-label', f.title); b.setAttribute('aria-pressed', 'false'); b.addEventListener('click', () => open(i, true)); dotsEl.append(b); });
   const dotBtns = [...dotsEl.children];
-  if (hint) hint.querySelector('span').textContent = fine ? 'Point at a planet' : 'Tap a planet';
+  if (hint) hint.querySelector('span').textContent = fine && innerWidth >= 860 ? 'Point at a planet' : 'Tap a planet';
   const local = e => { const r = root.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
 
   function pick(x, y){

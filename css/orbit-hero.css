@@ -45,11 +45,11 @@
 .oh .o-cont svg{animation:o-bob 2s ease-in-out infinite}
 @keyframes o-bob{50%{transform:translateY(4px)}}
 .oh .o-side{right:calc(var(--o-gr) + var(--o-pad)); bottom:calc(env(safe-area-inset-bottom,0px) + 30px); width:min(300px, 40vw)}
-.oh .o-side::before{content:""; position:absolute; inset:-60px -40px -40px -60px; z-index:-1; background:radial-gradient(closest-side, rgba(3,5,18,.72), rgba(3,5,18,0)); pointer-events:none}
+.oh .o-side::before{content:""; position:absolute; inset:-60px -40px -40px -60px; z-index:-1; background:radial-gradient(closest-side, rgba(3,5,18,.86), rgba(3,5,18,0)); pointer-events:none}
 .oh .o-side h2{font-family:"Inter Tight", "Inter", system-ui, sans-serif; font-size:18px; font-weight:600; margin:0 0 8px; letter-spacing:-.01em}
 .oh .o-side h2, .oh .o-side p{text-shadow:0 1px 12px rgba(2,4,16,.85)}
-.oh .o-side .o-trust{margin:-8px 0 16px; font-size:11px; letter-spacing:.04em; text-transform:uppercase; color:var(--o-ink-2); opacity:.8}
-.oh .o-side .o-how{display:block; width:max-content; margin:0 0 14px; font-size:13px; color:var(--o-ink-2); text-decoration:underline; text-underline-offset:3px}
+.oh .o-side .o-trust{margin:-8px 0 16px; font-size:11px; letter-spacing:.04em; text-transform:uppercase; color:#C9D2EE; text-shadow:0 1px 10px rgba(2,4,16,.9)}
+.oh .o-side .o-how{display:block; width:max-content; margin:0 0 14px; font-size:13px; color:#D3DAF2; text-shadow:0 1px 10px rgba(2,4,16,.9); text-decoration:underline; text-underline-offset:3px}
 .oh .o-side .o-how:hover{color:#fff}
 .oh .o-side p{margin:0 0 18px; font-size:13px; color:var(--o-ink-2); line-height:1.55}
 .oh .o-cta{display:inline-flex; align-items:center; gap:10px; background:var(--o-cyan); color:#021018; font-weight:500; font-size:14px; padding:12px 18px; border-radius:6px; transition:transform .5s var(--o-e), box-shadow .5s}
@@ -94,7 +94,7 @@
 
 @media (max-width: 1180px){ .oh .o-specs{display:none} .oh .o-cont{left:calc(var(--o-gl) + var(--o-pad))} }
 @media (max-width: 860px){
-  .oh .o-h{left:calc(var(--o-gl) + var(--o-pad)); top:calc(env(safe-area-inset-top,0px) + 128px); font-size:clamp(36px, 10.5vw, 56px)}
+  .oh .o-h{left:calc(var(--o-gl) + var(--o-pad)); top:calc(env(safe-area-inset-top,0px) + 128px); font-size:clamp(30px, 8.6vw, 56px)}   /* 'NOW WITH DEPTH.' keeps a margin on the right */
   .oh .o-count{top:calc(env(safe-area-inset-top,0px) + 84px)}
   .oh .o-hint{top:auto; bottom:calc(env(safe-area-inset-bottom,0px) + 182px); right:auto; left:calc(var(--o-gl) + var(--o-pad))}
   .oh .o-side{left:calc(var(--o-gl) + var(--o-pad)); right:auto; width:auto; bottom:calc(env(safe-area-inset-bottom,0px) + 28px)}

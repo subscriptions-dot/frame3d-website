@@ -608,3 +608,6 @@ footer{position:relative; z-index:3; background:var(--paper); color:var(--ink); 
 /* Get started: "Next" link at the end of each step */
 .next{display:inline-flex; align-items:center; gap:8px; margin-top:6px; padding:10px 18px; border-radius:999px; font-weight:600; font-size:14px; text-decoration:none!important; color:#fff!important; background:linear-gradient(135deg, #4C7BF0, #8B3DDF)}
 .next:hover{filter:brightness(1.12)}
+
+/* paused CSS loops: sections off screen, or the whole tab in the background (set by the page script) */
+.anim-off, .anim-off *, .tab-hidden *{animation-play-state:paused!important}
