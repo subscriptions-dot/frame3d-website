@@ -20,11 +20,11 @@
 .oh .o-h{position:absolute; z-index:2; left:calc(var(--o-gl) + var(--o-pad) + clamp(0px, 9vw, 150px)); top:clamp(96px, 14vh, 140px); margin:0;
   font-family:"Inter Tight", "Inter", system-ui, sans-serif; font-weight:600; font-size:clamp(40px, 5.6vw, 84px); line-height:.94; letter-spacing:-.035em; text-transform:uppercase; text-wrap:balance; color:var(--o-ink)}
 .oh .o-h .ln{display:block; overflow:hidden; padding-bottom:.06em}
-.oh .o-h .ln span{display:inline-block; transform:translateY(110%); transition:transform 1.4s var(--o-e)}
+.oh .o-h .ln span{display:inline-block; transform:translateY(110%); transition:transform .9s var(--o-e)}
 .oh .o-h .ln:nth-child(2) span{transition-delay:.12s}
 .oh.in .o-h .ln span{transform:none}
 .oh .o-h em{font-style:normal; background:linear-gradient(90deg, var(--o-cyan), var(--o-violet) 60%, var(--o-pink)); -webkit-background-clip:text; background-clip:text; color:transparent}
-.oh .o-fade{opacity:0; transform:translateY(12px); transition:opacity 1.2s var(--o-e), transform 1.2s var(--o-e); transition-delay:var(--d, .6s)}
+.oh .o-fade{opacity:0; transform:translateY(12px); transition:opacity .7s var(--o-e), transform .7s var(--o-e); transition-delay:var(--d, .2s)}
 .oh.in .o-fade{opacity:1; transform:none}
 
 .oh .o-count{left:calc(var(--o-gl) + var(--o-pad)); top:clamp(104px, 15vh, 150px); font-family:"JetBrains Mono", ui-monospace, Menlo, monospace; font-size:12px; color:var(--o-ink-3)}

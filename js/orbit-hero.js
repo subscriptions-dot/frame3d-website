@@ -92,7 +92,7 @@ export function initOrbit(root, opts = {}){
   scene.environment = pmrem.fromScene(new RoomEnvironment(), .04).texture; scene.environmentIntensity = .6;
 
   // space plate (logo, ring and planets painted out of the owner's PSD); the glass refracts it
-  const bgTex = new THREE.TextureLoader().load(ASSET('../assets/images/orbit_bg.webp')); bgTex.colorSpace = THREE.SRGBColorSpace;
+  const bgTex = new THREE.TextureLoader().load(ASSET((window.F3D_AV || (u => u))('../assets/images/orbit_bg.webp'))); bgTex.colorSpace = THREE.SRGBColorSpace;
   const BG_Z = -14, BG_ASP = 1779 / 884;
   const bg = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: bgTex, toneMapped: false, depthWrite: false }));
   bg.position.z = BG_Z; bg.renderOrder = -10; scene.add(bg);
@@ -253,7 +253,7 @@ export function initOrbit(root, opts = {}){
   let hover = -1, active = -1, pinned = false, closeT = 0, overPop = false;
   const pop = $('.o-pop'), lead = $('.o-lead'), path = lead.querySelector('path'), dot = lead.querySelectorAll('circle');
   const dotsEl = $('.o-dots'), cnum = $('.o-cnum'), hint = $('.o-hint');
-  FEAT.forEach((f, i) => { const b = document.createElement('button'); b.type = 'button'; b.setAttribute('aria-label', f.tag); b.setAttribute('aria-pressed', 'false'); b.addEventListener('click', () => open(i, true)); dotsEl.append(b); });
+  FEAT.forEach((f, i) => { const b = document.createElement('button'); b.type = 'button'; b.setAttribute('aria-label', f.title); b.setAttribute('aria-pressed', 'false'); b.addEventListener('click', () => open(i, true)); dotsEl.append(b); });
   const dotBtns = [...dotsEl.children];
   if (hint) hint.querySelector('span').textContent = fine ? 'Point at a planet' : 'Tap a planet';
   const local = e => { const r = root.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };

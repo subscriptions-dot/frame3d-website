@@ -24,7 +24,7 @@
     setTimeout(() => l.remove(), 1300);
   }
   F3D.liftLoader = liftLoader;
-  addEventListener('DOMContentLoaded', () => setTimeout(liftLoader, gl ? 6000 : 300));
+  addEventListener('DOMContentLoaded', () => setTimeout(liftLoader, gl ? 3500 : 300));
 
   document.querySelectorAll('[data-roll]').forEach(el => {
     const t = el.textContent; el.textContent = ''; el.setAttribute('aria-label', t);

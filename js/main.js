@@ -10,7 +10,7 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { SMAAPass } from 'three/addons/postprocessing/SMAAPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { Reflector } from 'three/addons/objects/Reflector.js';
-import { initOrbit } from './orbit-hero.js?v=20261129154025';
+import { initOrbit } from './orbit-hero.js?v=20261203120504';
 
 const F = window.F3D, reduce = F.reduce;
 const $ = s => document.querySelector(s);
@@ -33,7 +33,7 @@ if (window.Lenis && (!reduce || touchDev)){
   gsap.ticker.lagSmoothing(0);
   lenis.stop(); F.lenis = lenis;
 }
-const BUILD = '20261129154025';
+const BUILD = '20261203120504';
 const scrollToEl = (t, dur = 1.6) => lenis ? lenis.scrollTo(t, { duration: dur, easing: easeIO }) : (typeof t === 'number' ? scrollTo(0, t) : t.scrollIntoView());
 document.querySelectorAll('a[href^="#"]').forEach(a => a.addEventListener('click', e => { const t = document.querySelector(a.getAttribute('href')); if (t){ e.preventDefault(); scrollToEl(t); } }));
 
@@ -117,32 +117,40 @@ function warmLater(){
 }
 function finishLoader(){
   if (finished) return; finished = true; target = 1;
-  setTimeout(() => {
+  requestAnimationFrame(() => {
     gsap.ticker.remove(loTick); loN.textContent = '100'; loBar.style.transform = 'scaleX(1)';
     document.documentElement.classList.remove('no-3d'); const ld = $('#loader'); ld && ld.classList.add('done'); lenis && lenis.start(); scrollTo(0, 0);
-    setTimeout(() => orbit.start(), 350);
-    // the two heavy models: desktop fetches them behind the banner; phones only when the monitor section gets close
-    if (!mobile){ setTimeout(() => loadShatter(), 600); setTimeout(loadDeferred, 2500); }
-    else {   // an IntersectionObserver, not a ScrollTrigger: a trigger created this late and killing itself broke ScrollTrigger on fast jumps
-      const io = new IntersectionObserver(es => { if (es.some(e => e.isIntersecting)){ io.disconnect(); loadShatter(); loadDeferred(); } }, { rootMargin: '150% 0px 150% 0px' });
-      io.observe($('#dive-stage'));
-    }
-    setTimeout(() => { const l = $('#loader'); l && l.remove(); }, 1300);
+    setTimeout(() => orbit.start(), 60);
+    // the two heavy models (and the big deferred pictures) load only when the monitor section gets
+    // close, on every device: nothing heavy competes with the first screen. Desktop starts further ahead.
+    // An IntersectionObserver, not a ScrollTrigger: a trigger created this late and killing itself broke
+    // ScrollTrigger on fast jumps.
+    const io = new IntersectionObserver(es => { if (es.some(e => e.isIntersecting)){ io.disconnect(); loadShatter(); loadDeferred(); } }, { rootMargin: mobile ? '150% 0px 150% 0px' : '250% 0px 250% 0px' });
+    io.observe($('#dive-stage'));
+    setTimeout(() => { const l = $('#loader'); l && l.remove(); }, 700);
     ScrollTrigger.refresh();
     setTimeout(warmLater, 1600);   // after the banner intro has started
-  }, 200);
+  });
 }
 // The loader no longer waits for every picture: it lifts once the fonts are in (2.5 s at most) and the
 // textures keep streaming in behind the page. Each 3D view waits for its own pictures.
-Promise.all([document.fonts ? document.fonts.ready : 0, new Promise(r => setTimeout(r, 500))]).then(finishLoader);
-setTimeout(finishLoader, 2500);
+// No minimum wait: up as soon as the fonts are in, or 0.7 s at most (they swap in later if slower).
+Promise.race([document.fonts ? document.fonts.ready : Promise.resolve(), new Promise(r => setTimeout(r, 700))]).then(finishLoader);
+setTimeout(finishLoader, 1500);
 const texLoader = new THREE.TextureLoader(manager), lazyGltf = new GLTFLoader();
 // the Quest model is Draco-compressed (1.1 MB -> 0.35 MB); the decoder only downloads when that model loads
 lazyGltf.setDRACOLoader(new DRACOLoader().setDecoderPath('https://cdn.jsdelivr.net/npm/three@0.165.0/examples/jsm/libs/draco/gltf/'));
-const tex = url => { const t = texLoader.load(url); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; };
+// AV(url): the AVIF copy of a picture when the browser decodes AVIF and one exists (the export fills this in;
+// in the inline page it returns the WebP as is). Exposed for the top banner's backdrop.
+const AVIF_SET = new Set(["addons", "addons_m", "aur_far", "aurora", "car", "car_far", "car_m", "galaxy", "galaxy_m", "games", "games_m", "home_ui", "home_ui_m", "lounge", "lounge_m", "lounge_tour", "orbit_bg", "reef", "reef_l0", "reef_l0_m", "tour_controller", "tour_vr", "tour_welcome", "tour_windows", "voice", "voice_m"]);
+// one tiny AVIF decode tells whether this browser shows AVIF (0.3 s at most, else WebP)
+const AV_OK = AVIF_SET.size > 0 && await new Promise(r => { const i = new Image(); i.onload = () => r(i.width > 0); i.onerror = () => r(false); setTimeout(() => r(false), 300); i.src = 'data:image/avif;base64,AAAAIGZ0eXBhdmlmAAAAAGF2aWZtaWYxbWlhZk1BMUIAAAD5bWV0YQAAAAAAAAAvaGRscgAAAAAAAAAAcGljdAAAAAAAAAAAAAAAAFBpY3R1cmVIYW5kbGVyAAAAAA5waXRtAAAAAAABAAAAHmlsb2MAAAAARAAAAQABAAAAAQAAASEAAAAZAAAAKGlpbmYAAAAAAAEAAAAaaW5mZQIAAAAAAQAAYXYwMUNvbG9yAAAAAGppcHJwAAAAS2lwY28AAAAUaXNwZQAAAAAAAAAIAAAACAAAABBwaXhpAAAAAAMICAgAAAAMYXYxQ4EADAAAAAATY29scm5jbHgAAgACAAIAAAAAF2lwbWEAAAAAAAAAAQABBAECgwQAAAAhbWRhdAoJAAAAARfjV8gCMgwQANwA88eeEAAQkKA='; });
+const AV = u => { if (!AV_OK) return u; const m = /([^/?]+)\.webp(\?.*)?$/.exec(u); return m && AVIF_SET.has(m[1]) ? u.replace(/\.webp(\?.*)?$/, '.avif') : u; };
+window.F3D_AV = AV;
+const tex = url => { const t = texLoader.load(AV(url)); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; };
 // A texture whose picture is fetched later (loadDeferred): the material and its shader exist from the start, the image fills in.
 const deferred = [], imgLoader = new THREE.ImageLoader();
-const texLater = url => { const t = new THREE.Texture(); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; deferred.push([t, url]); return t; };
+const texLater = url => { const t = new THREE.Texture(); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; deferred.push([t, AV(url)]); return t; };
 function loadDeferred(){ deferred.splice(0).forEach(([t, u]) => imgLoader.load(u, img => { t.image = img; t.needsUpdate = true; })); }
 const pmrem = new THREE.PMREMGenerator(renderer);
 // Upload every texture and shader of a scene once, off screen, so the first time a section scrolls in it does not stall.
@@ -739,7 +747,7 @@ ribbon($('[data-ribbon="b"]'), (w, h) => [[-120, h * .82], [w * .22, h * .55], [
     const u = { uTex: { value: null }, uImg: { value: new THREE.Vector2(16, 11) }, uPos: { value: new THREE.Vector2() }, uSize: { value: new THREE.Vector2(1, 1) },
       uScreen: { value: new THREE.Vector2(1, 1) }, uVel: { value: 0 }, uReveal: { value: 1 }, uZoom: { value: 1 }, uR: { value: 18 } };
     const tx = new THREE.Texture(); tx.colorSpace = THREE.SRGBColorSpace; tx.anisotropy = 4; u.uTex.value = tx;
-    const load = () => imgLoader.load((mobile && img.dataset.m) || img.getAttribute('src'), im => {
+    const load = () => imgLoader.load(AV((mobile && img.dataset.m) || img.getAttribute('src')), im => {
       tx.image = im; tx.needsUpdate = true; u.uImg.value.set(im.width, im.height); card.ready = true; el.classList.add('gl'); });
     const m = new THREE.ShaderMaterial({ uniforms: u, transparent: true, depthTest: false, depthWrite: false, toneMapped: false,
       vertexShader: `uniform vec2 uPos, uSize, uScreen; uniform float uVel; varying vec2 vL;

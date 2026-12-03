@@ -46,7 +46,7 @@ main{overflow-x:clip}
 .pill:hover .dot{transform:scale(1.8)}
 
 /* loader */
-#loader{position:fixed; inset:0; z-index:100; background:var(--ground); display:grid; place-items:center; transition:clip-path 1.1s var(--e1); clip-path:inset(0 0 0 0)}
+#loader{position:fixed; inset:0; z-index:100; background:var(--ground); display:grid; place-items:center; transition:clip-path .55s var(--e1); clip-path:inset(0 0 0 0)}
 #loader.done{clip-path:inset(0 0 100% 0)}
 .no-3d #gl{display:none}
 #loader .lo-in{display:grid; justify-items:center; gap:22px}
@@ -320,3 +320,4 @@ footer{position:relative; z-index:3; background:var(--paper); color:var(--ink); 
   *, *::before, *::after{animation-duration:.001ms!important; animation-iteration-count:1!important; transition-duration:.001ms!important; transition-delay:0s!important}
   .rl .li{transform:none}
 }
+picture{display:contents}
