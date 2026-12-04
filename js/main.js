@@ -10,7 +10,7 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { SMAAPass } from 'three/addons/postprocessing/SMAAPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { Reflector } from 'three/addons/objects/Reflector.js';
-import { initOrbit } from './orbit-hero.js?v=20261204102426';
+import { initOrbit } from './orbit-hero.js?v=20261204102801';
 
 const F = window.F3D, reduce = F.reduce;
 const $ = s => document.querySelector(s);
@@ -33,7 +33,7 @@ if (window.Lenis && (!reduce || touchDev)){
   gsap.ticker.lagSmoothing(0);
   lenis.stop(); F.lenis = lenis;
 }
-const BUILD = '20261204102426';
+const BUILD = '20261204102801';
 // A heading that waits for its reveal must never stay hidden: a jump (anchor, hash, fast scroll) can skip
 // the trigger, so anything already at or above 88% of the screen is shown.
 function revealCheck(){ document.querySelectorAll('.rl:not(.in)').forEach(el => { if (el.getBoundingClientRect().top < innerHeight * .88) el.classList.add('in'); }); }
@@ -454,7 +454,7 @@ const floorShadow = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.Mesh
 floorShadow.rotation.x = -Math.PI / 2; floorShadow.scale.set(3.6, 1.4, 1);
 // The display, built in code like a real flat panel (black, thin glass border, a slightly taller chin,
 // a slim housing behind, a tapered neck and a V foot). The screen glass sits at z 0, sw x sh, on the origin;
-// behind it a dark well as deep as the glass needs, so the mark still waits inside before it breaks out.
+// behind it a shallow well for the picture that shows once the glass breaks.
 function buildMonitor(sw, sh, well){
   const root = new THREE.Group(); root.name = 'MonitorModel';
   const B = .035, CH = .085, D = .045, DROP = .46;
@@ -473,11 +473,11 @@ function buildMonitor(sw, sh, well){
   const rg = new THREE.ExtrudeGeometry(ring, { depth: D, bevelEnabled: false, curveSegments: 4 }); rg.translate(0, 0, -D - .002);
   add(rg, frameMat, 0, 0, 0);
   add(new THREE.BoxGeometry(fw - .01, CH - .004, .004), chinMat, 0, -sh / 2 - CH / 2, -.0015);
-  // the well behind the glass: dark walls and a back, hidden from the front by the border
+  // the well behind the glass, hidden from the front by the border
   const wd = well - D, wz = -D - wd / 2;
-  const tH = top - sh / 2 - .004, bH = -sh / 2 - bot - .004, sW = B - .004;
-  add(new THREE.BoxGeometry(fw - .008, tH, wd), backMat, 0, sh / 2 + tH / 2, wz); add(new THREE.BoxGeometry(fw - .008, bH, wd), backMat, 0, -sh / 2 - bH / 2, wz);
-  add(new THREE.BoxGeometry(sW, sh, wd), backMat, -sw / 2 - sW / 2, 0, wz); add(new THREE.BoxGeometry(sW, sh, wd), backMat, sw / 2 + sW / 2, 0, wz);
+  // only a thin outer skin: seen through the broken glass the picture behind runs right up to the border (inner walls read as a thick frame)
+  add(new THREE.BoxGeometry(fw - .008, .008, wd), backMat, 0, top - .008, wz); add(new THREE.BoxGeometry(fw - .008, .008, wd), backMat, 0, bot + .008, wz);
+  add(new THREE.BoxGeometry(.008, fh - .02, wd), backMat, -fw / 2 + .008, cy, wz); add(new THREE.BoxGeometry(.008, fh - .02, wd), backMat, fw / 2 - .008, cy, wz);
   // the back of the panel, then the housing that bulges out of it
   add(new RoundedBoxGeometry(fw - .008, fh - .008, .04, 3, .015), backMat, 0, cy, -well - .02);
   const bz = -well - .1, hb = add(new RoundedBoxGeometry(fw * .55, fh * .5, .2, 4, .07), backMat, 0, cy - fh * .06, bz);
@@ -514,7 +514,9 @@ function loadShatter(){ lazyGltf.load('assets/models/shatter.gltf.json', g => {
   });
   // the old box frame and stand give way to the display built in code
   ['browser_bar', 'dot0', 'dot1', 'dot2', 'bezel', 'back', 'neck', 'foot'].forEach(k => { const o = g.scene.getObjectByName(k); if (o) o.visible = false; });
-  const mon = buildMonitor(3.2 * DISP.x, 2 * DISP.y, .64); g.scene.add(mon);
+  const mon = buildMonitor(3.2 * DISP.x, 2 * DISP.y, .1); g.scene.add(mon);
+  // the picture behind the glass sits right behind it (it was deep in a box), so the broken glass shows it edge to edge under a thin border
+  const pg = g.scene.getObjectByName('page'); if (pg){ pg.position.z = -.07; pg.scale.x *= 1.01; pg.scale.z *= 1.01; }
   const disp = new THREE.Group(); disp.scale.set(DISP.x, DISP.y, 1); g.scene.add(disp);
   [...g.scene.children].forEach(o => { if (o.name === 'Monitor' || o.name.startsWith('shard_')) disp.add(o); });
   // glass: a soft diagonal reflection that drifts against the camera, gone once the screen fills the view
@@ -543,7 +545,7 @@ const fillZ = cam => { const t = Math.tan(THREE.MathUtils.degToRad(cam.fov) / 2)
 const fillFov = (cam, z) => 2 * THREE.MathUtils.radToDeg(Math.atan(z * Math.tan(THREE.MathUtils.degToRad(cam.fov) / 2) / SCR_HH * T17));
 // a zoom that grows the picture evenly with the scroll (moving the camera evenly makes it rush at the end)
 const zoomZ = (z0, z1, e) => 1 / THREE.MathUtils.lerp(1 / z0, 1 / z1, e);
-let rtW = 0;
+let rtW = 0; const RT_MAX = Math.min(4096, renderer.capabilities.maxTextureSize);
 const _tiltE = new THREE.Euler(), _tiltQ = new THREE.Quaternion();
 const markTilt = t => _tiltQ.setFromEuler(_tiltE.set(.14 + .05 * Math.sin(t * .8), -.26 + .12 * Math.sin(t * .55), .05 * Math.sin(t * .6)));
 const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _qa = new THREE.Quaternion(), _qb = new THREE.Quaternion(), _qi = new THREE.Quaternion();
@@ -627,7 +629,7 @@ addView($('#dive-stage'), oofScene, oofCam, function(t, dt){
   fitCam(oofCam, b, 30);
   const FZ = fillZ(oofCam), FOV_IN = fillFov(oofCam, FZ);
   // the screen is drawn at the window's own sharpness while it is big, so nothing sharpens at the swap
-  const want = p > .05 && p < .8 ? Math.min(2048, Math.round(b.width * PR / 64) * 64) : 1024;
+  const want = p < .8 ? Math.max(1024, Math.min(RT_MAX, Math.ceil(Math.max(b.width, b.height * screenAsp) * PR / .96 / 64) * 64)) : 1024;   // one size for the whole zoom: no resize half way, no upscaled picture at the end
   if (want !== rtW){ rtW = want; screenRT.setSize(rtW, Math.round(rtW / screenAsp)); }
   if (inside){
     this.scene = tunScene; this.camera = tunCam; this.after = tunLogo;
