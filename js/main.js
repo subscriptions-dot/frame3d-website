@@ -10,7 +10,7 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { SMAAPass } from 'three/addons/postprocessing/SMAAPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { Reflector } from 'three/addons/objects/Reflector.js';
-import { initOrbit } from './orbit-hero.js?v=20261203121518';
+import { initOrbit } from './orbit-hero.js?v=20261204102426';
 
 const F = window.F3D, reduce = F.reduce;
 const $ = s => document.querySelector(s);
@@ -33,7 +33,7 @@ if (window.Lenis && (!reduce || touchDev)){
   gsap.ticker.lagSmoothing(0);
   lenis.stop(); F.lenis = lenis;
 }
-const BUILD = '20261203121518';
+const BUILD = '20261204102426';
 // A heading that waits for its reveal must never stay hidden: a jump (anchor, hash, fast scroll) can skip
 // the trigger, so anything already at or above 88% of the screen is shown.
 function revealCheck(){ document.querySelectorAll('.rl:not(.in)').forEach(el => { if (el.getBoundingClientRect().top < innerHeight * .88) el.classList.add('in'); }); }
@@ -296,7 +296,7 @@ F.dbg = { oof };
 const oofScene = new THREE.Scene(); oofScene.environment = envTex;
 const oofCam = new THREE.PerspectiveCamera(30, 16 / 9, .05, 100);
 const key = new THREE.DirectionalLight('#ffffff', 1.6); key.position.set(-4, 5, 6); oofScene.add(key);
-const rimR = new THREE.PointLight('#F05A5A', 30, 0, 1.6); rimR.position.set(-4, 1, -2); oofScene.add(rimR);
+const rimR = new THREE.PointLight('#7C8CFF', 22, 0, 1.6); rimR.position.set(-4, 1, -2); oofScene.add(rimR);
 const rimC = new THREE.PointLight('#4CC9F0', 30, 0, 1.6); rimC.position.set(4, 2, -2); oofScene.add(rimC);
 oofScene.add(new THREE.AmbientLight('#ffffff', .35));
 // Inside the screen: a glossy corridor in the brand blues, lined with glowing blocks, a soft
@@ -433,7 +433,7 @@ function placeTunnel(travel, twist, warp = 0){
   beamMat.opacity = 1 - twist * .85;
   web.visible = twist > .02; webMat.opacity = twist;
   tunBG.copy(FOG0).lerp(FOG1, twist).lerp(FOG2, warp); tunScene.fog.color.copy(tunBG); tunScene.fog.near = 4 - warp * 2.5; tunScene.fog.far = 34 - warp * 16;
-  core.visible = warp > .01; core.material.opacity = warp; core.scale.setScalar(14 + warp * 34);
+  core.visible = warp > .01; core.material.opacity = warp * .72; core.scale.setScalar(14 + warp * 26);   // light at the end, not a white-out
   tlP.intensity = 16 * twist;
 }
 function renderTunnel(target){
@@ -445,23 +445,81 @@ const screenRT = new THREE.WebGLRenderTarget(1024, 640, { samples: mobile ? 0 : 
 screenRT.texture.repeat.set(1, -1); screenRT.texture.offset.set(0, 1);   // glTF UVs run top-down
 let screenAsp = 1.6;
 const DISP = { x: 1.34, y: 1.14 };          // a larger, wider display than the baked one
+const sheenTex = canvasTex(512, 256, (g, W, H) => { const gr = g.createLinearGradient(0, 0, W, H * .6);
+  gr.addColorStop(0, 'rgba(255,255,255,0)'); gr.addColorStop(.38, 'rgba(255,255,255,0)'); gr.addColorStop(.47, 'rgba(255,255,255,.55)'); gr.addColorStop(.53, 'rgba(255,255,255,.2)'); gr.addColorStop(.6, 'rgba(255,255,255,0)'); gr.addColorStop(1, 'rgba(255,255,255,.08)');
+  g.fillStyle = gr; g.fillRect(0, 0, W, H); });
+sheenTex.wrapS = THREE.ClampToEdgeWrapping;
+const sheen = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: sheenTex, transparent: true, opacity: .16, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }));
+const floorShadow = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: canvasTex(256, 128, (g, W, H) => { const gr = g.createRadialGradient(W / 2, H / 2, 0, W / 2, H / 2, W / 2); gr.addColorStop(0, 'rgba(10,14,30,.5)'); gr.addColorStop(.5, 'rgba(10,14,30,.18)'); gr.addColorStop(1, 'rgba(10,14,30,0)'); g.fillStyle = gr; g.fillRect(0, 0, W, H); }), transparent: true, depthWrite: false, toneMapped: false }));
+floorShadow.rotation.x = -Math.PI / 2; floorShadow.scale.set(3.6, 1.4, 1);
+// The display, built in code like a real flat panel (black, thin glass border, a slightly taller chin,
+// a slim housing behind, a tapered neck and a V foot). The screen glass sits at z 0, sw x sh, on the origin;
+// behind it a dark well as deep as the glass needs, so the mark still waits inside before it breaks out.
+function buildMonitor(sw, sh, well){
+  const root = new THREE.Group(); root.name = 'MonitorModel';
+  const B = .035, CH = .085, D = .045, DROP = .46;
+  const glossy = c => new THREE.MeshPhysicalMaterial({ color: c, metalness: 0, roughness: .22, clearcoat: 1, clearcoatRoughness: .08, envMapIntensity: .9 });
+  const frameMat = glossy('#050608'), chinMat = new THREE.MeshPhysicalMaterial({ color: '#0A0B0E', roughness: .35, clearcoat: .6, clearcoatRoughness: .2 });
+  const backMat = new THREE.MeshPhysicalMaterial({ color: '#0E0F12', roughness: .55, envMapIntensity: .8 });
+  const standMat = new THREE.MeshPhysicalMaterial({ color: '#0B0C0F', metalness: .1, roughness: .42, clearcoat: .4, clearcoatRoughness: .3, envMapIntensity: 1.2 });
+  const add = (geo, mat, x, y, z) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); root.add(m); return m; };
+  const fw = sw + 2 * B, top = sh / 2 + B, bot = -sh / 2 - CH, fh = top - bot, cy = (top + bot) / 2, floorY = bot - DROP;
+  root.userData.floorY = floorY;
+  // the border: a ring around the glass, its face flush just behind it
+  const ring = new THREE.Shape(); { const x = -fw / 2, y = bot, r = .012;
+    ring.moveTo(x + r, y); ring.lineTo(x + fw - r, y); ring.quadraticCurveTo(x + fw, y, x + fw, y + r); ring.lineTo(x + fw, top - r); ring.quadraticCurveTo(x + fw, top, x + fw - r, top);
+    ring.lineTo(x + r, top); ring.quadraticCurveTo(x, top, x, top - r); ring.lineTo(x, y + r); ring.quadraticCurveTo(x, y, x + r, y); }
+  const hole = new THREE.Path(); hole.moveTo(-sw / 2, -sh / 2); hole.lineTo(-sw / 2, sh / 2); hole.lineTo(sw / 2, sh / 2); hole.lineTo(sw / 2, -sh / 2); hole.closePath(); ring.holes.push(hole);
+  const rg = new THREE.ExtrudeGeometry(ring, { depth: D, bevelEnabled: false, curveSegments: 4 }); rg.translate(0, 0, -D - .002);
+  add(rg, frameMat, 0, 0, 0);
+  add(new THREE.BoxGeometry(fw - .01, CH - .004, .004), chinMat, 0, -sh / 2 - CH / 2, -.0015);
+  // the well behind the glass: dark walls and a back, hidden from the front by the border
+  const wd = well - D, wz = -D - wd / 2;
+  const tH = top - sh / 2 - .004, bH = -sh / 2 - bot - .004, sW = B - .004;
+  add(new THREE.BoxGeometry(fw - .008, tH, wd), backMat, 0, sh / 2 + tH / 2, wz); add(new THREE.BoxGeometry(fw - .008, bH, wd), backMat, 0, -sh / 2 - bH / 2, wz);
+  add(new THREE.BoxGeometry(sW, sh, wd), backMat, -sw / 2 - sW / 2, 0, wz); add(new THREE.BoxGeometry(sW, sh, wd), backMat, sw / 2 + sW / 2, 0, wz);
+  // the back of the panel, then the housing that bulges out of it
+  add(new RoundedBoxGeometry(fw - .008, fh - .008, .04, 3, .015), backMat, 0, cy, -well - .02);
+  const bz = -well - .1, hb = add(new RoundedBoxGeometry(fw * .55, fh * .5, .2, 4, .07), backMat, 0, cy - fh * .06, bz);
+  // a small wordmark on the chin and a power light at its right end
+  const logo = add(new THREE.PlaneGeometry(.5, .0625), new THREE.MeshBasicMaterial({ map: canvasTex(512, 64, (g, W, H) => { g.fillStyle = '#5A5F6B'; g.font = '600 40px Sora, Nunito, system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('Frame3D', W / 2, H / 2 + 2); }), transparent: true, toneMapped: false }), 0, -sh / 2 - CH / 2, .001);
+  add(new THREE.CircleGeometry(.008, 16), new THREE.MeshBasicMaterial({ color: '#7FD7FF', toneMapped: false }), fw / 2 - .12, -sh / 2 - CH / 2, .001);
+  // the neck: narrow at the top, wider at the foot, leaning back a touch, rising into the housing
+  const nz = bz - .12, nTop = hb.position.y + .1, nBot = floorY + .04, ns = new THREE.Shape();
+  ns.moveTo(-.22, nBot); ns.lineTo(.22, nBot); ns.lineTo(.15, nTop); ns.lineTo(-.15, nTop); ns.closePath();
+  const ng = new THREE.ExtrudeGeometry(ns, { depth: .07, bevelEnabled: true, bevelThickness: .015, bevelSize: .015, bevelSegments: 3 }); ng.translate(0, 0, -.035);
+  add(ng, standMat, 0, 0, nz).rotation.x = -.06;
+  // the foot: a hub under the neck and two long legs out to the front corners
+  const piece = (pts, thick) => { const sh2 = new THREE.Shape(pts.map(([x, z]) => new THREE.Vector2(x, -z)));
+    const g = new THREE.ExtrudeGeometry(sh2, { depth: thick - .02, bevelEnabled: true, bevelThickness: .01, bevelSize: .01, bevelSegments: 3, curveSegments: 8 }); g.rotateX(-Math.PI / 2); g.translate(0, .01, 0); return add(g, standMat, 0, floorY, 0); };
+  const hz = nz - .02, T = .045, hubS = new THREE.Shape(); { const w = .62, h = .36, r = .1, x = -w / 2, y = -h / 2;
+    hubS.moveTo(x + r, y); hubS.lineTo(x + w - r, y); hubS.quadraticCurveTo(x + w, y, x + w, y + r); hubS.lineTo(x + w, y + h - r); hubS.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+    hubS.lineTo(x + r, y + h); hubS.quadraticCurveTo(x, y + h, x, y + h - r); hubS.lineTo(x, y + r); hubS.quadraticCurveTo(x, y, x + r, y); }
+  piece(hubS.getPoints(12).map(v => [v.x, hz - v.y]), T + .01);
+  [-1, 1].forEach(sx => { const hx = .16 * sx, ex = 1.5 * sx, ez = .6, h2 = hz + .04, dx = ex - hx, dz = ez - h2, L = Math.hypot(dx, dz), px = -dz / L, pz = dx / L, w0 = .15, w1 = .08;
+    piece([[hx + px * w0, h2 + pz * w0], [ex + px * w1, ez + pz * w1], [ex - px * w1 + dx / L * .04, ez - pz * w1 + dz / L * .04], [hx - px * w0, h2 - pz * w0]], T); });
+  return root;
+}
 // loaded after the first screen is up (not counted by the loader), so the page opens fast
 function loadShatter(){ lazyGltf.load('assets/models/shatter.gltf.json', g => {
   oof.root = g.scene; oofScene.add(g.scene);
   const SCREEN = new THREE.MeshBasicMaterial({ map: screenRT.texture, toneMapped: false });
   const MF = gradMat('#5D58FB', '#2F80FF'), MT = gradMat('#3F86FF', '#8B3DDF', { rough: .12 }), MS = gradMat('#2B3FB8', '#3A1F86', { rough: .3 });
   const shardBox = new THREE.Box3();
-  const BEZEL = new THREE.MeshStandardMaterial({ color: '#040408', metalness: .1, roughness: .55, envMapIntensity: .15 });
   g.scene.traverse(o => {
     if (!o.isMesh) return; const n = o.material.name;
     if (n === 'mark_frame') o.material = MF; else if (n === 'mark_tile') o.material = MT; else if (n === 'mark_side') o.material = MS;
     else if (n === 'shard_page' || n === 'page') o.material = SCREEN;
     else if (n === 'glass_edge') o.material = new THREE.MeshPhysicalMaterial({ color: '#CFEAFF', roughness: .05, clearcoat: 1, envMapIntensity: 2 });
-    else if (n === 'bezel') o.material = BEZEL;
   });
-  ['foot', 'neck', 'browser_bar', 'dot0', 'dot1', 'dot2'].forEach(k => { const o = g.scene.getObjectByName(k); if (o) o.visible = false; });
+  // the old box frame and stand give way to the display built in code
+  ['browser_bar', 'dot0', 'dot1', 'dot2', 'bezel', 'back', 'neck', 'foot'].forEach(k => { const o = g.scene.getObjectByName(k); if (o) o.visible = false; });
+  const mon = buildMonitor(3.2 * DISP.x, 2 * DISP.y, .64); g.scene.add(mon);
   const disp = new THREE.Group(); disp.scale.set(DISP.x, DISP.y, 1); g.scene.add(disp);
   [...g.scene.children].forEach(o => { if (o.name === 'Monitor' || o.name.startsWith('shard_')) disp.add(o); });
+  // glass: a soft diagonal reflection that drifts against the camera, gone once the screen fills the view
+  sheen.scale.set(3.2 * DISP.x, 2 * DISP.y, 1); sheen.position.set(0, 0, .055); g.scene.add(sheen);
+  floorShadow.position.set(0, mon.userData.floorY + .003, -.3); g.scene.add(floorShadow);
   g.scene.updateMatrixWorld(true);
   disp.traverse(o => { if (o.isMesh && o.material === SCREEN && o.name.startsWith('shard')) shardBox.expandByObject(o); });
   const sz = shardBox.getSize(new THREE.Vector3()); if (sz.y > 0) screenAsp = sz.x / sz.y;
@@ -476,8 +534,16 @@ function loadShatter(){ lazyGltf.load('assets/models/shatter.gltf.json', g => {
   oof.mixer.setTime(0);
   warm(oofScene, oofCam); loadQuest();
 }); }
-const SCR_H = 2 * DISP.y, FILL_Z = SCR_H / 2 / Math.tan(THREE.MathUtils.degToRad(15)), TD = 6, _hv = 2 * TD * Math.tan(THREE.MathUtils.degToRad(17));   // monitor screen is 2 units tall; tunnel camera sees _hv at the mark's depth
+const SCR_H = 2 * DISP.y, TD = 6, _hv = 2 * TD * Math.tan(THREE.MathUtils.degToRad(17));   // monitor screen is 2 units tall; tunnel camera sees _hv at the mark's depth
 const PULL = 5.7;   // camera distance after pulling out: the monitor fills about three quarters of the height
+// the distance at which the glass just covers the whole view, for this camera and this window (cover, not contain),
+// and how much of the screen's height is then in view: the corridor camera uses that slice, so the swap is invisible
+const T17 = Math.tan(THREE.MathUtils.degToRad(17)), SCR_HW = 1.6 * DISP.x, SCR_HH = DISP.y;
+const fillZ = cam => { const t = Math.tan(THREE.MathUtils.degToRad(cam.fov) / 2); return Math.min(SCR_HH / t, SCR_HW / (t * cam.aspect)) * .96; };
+const fillFov = (cam, z) => 2 * THREE.MathUtils.radToDeg(Math.atan(z * Math.tan(THREE.MathUtils.degToRad(cam.fov) / 2) / SCR_HH * T17));
+// a zoom that grows the picture evenly with the scroll (moving the camera evenly makes it rush at the end)
+const zoomZ = (z0, z1, e) => 1 / THREE.MathUtils.lerp(1 / z0, 1 / z1, e);
+let rtW = 0;
 const _tiltE = new THREE.Euler(), _tiltQ = new THREE.Quaternion();
 const markTilt = t => _tiltQ.setFromEuler(_tiltE.set(.14 + .05 * Math.sin(t * .8), -.26 + .12 * Math.sin(t * .55), .05 * Math.sin(t * .6)));
 const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _qa = new THREE.Quaternion(), _qb = new THREE.Quaternion(), _qi = new THREE.Quaternion();
@@ -544,9 +610,9 @@ addView($('#dive-stage'), oofScene, oofCam, function(t, dt){
     // and a big piece near the edge of the frame is dropped before only its corner pokes in
     const zMax = b.width < b.height ? 1.8 : 2.4;
     for (const o of oof.shards){ o.getWorldPosition(_v); const near = _v.distanceTo(oofCam.position) < 6.5; _v.project(oofCam);
-      o.visible = o.position.z < zMax && !(near && (Math.abs(_v.x) > .85 || Math.abs(_v.y) > .85)); } }
+      o.visible = o.position.z < .03 || (o.position.z < zMax && !(near && (Math.abs(_v.x) > .85 || Math.abs(_v.y) > .85))); } }   // glass still in its frame always shows (corners hid on the way out)
   tunnelPose(t, easeIO(Bf) * 70 + warp * warp * 30 + t * 1.4, tLook, twist, seg(p, .64, .73), warp);
-  ca.uniforms.uAmt.value = p > .16 && p < .66 ? .003 + twist * .012 : 0; ca.enabled = ca.uniforms.uAmt.value > 0;
+  ca.uniforms.uAmt.value = p > .16 && p < .66 ? (.003 + twist * .012) * seg(p, .16, .22) * (1 - seg(p, .6, .66)) : 0; ca.enabled = ca.uniforms.uAmt.value > 0;
   // hand-off: the copy in the screen disappears the moment the real mark reaches the glass
   // hand-off at the instant the glass breaks: the copy in the screen before, the real mark after (the burst hides the swap)
   const broke = p > .74 && oof.mixer && oof.mixer.time >= 1.45;
@@ -557,19 +623,30 @@ addView($('#dive-stage'), oofScene, oofCam, function(t, dt){
   backGlow.material.opacity = seg(p, .68, .78) * .8 + shk * .6;
   const inside = p > .16 && p < .66;
   tunMirrorOn = p > .06 && p < .66;          // the screen shows the mirror too, so the hand-over into the corridor matches
+  // the outside camera first, so both sides of the hand-over know where the glass fills the view
+  fitCam(oofCam, b, 30);
+  const FZ = fillZ(oofCam), FOV_IN = fillFov(oofCam, FZ);
+  // the screen is drawn at the window's own sharpness while it is big, so nothing sharpens at the swap
+  const want = p > .05 && p < .8 ? Math.min(2048, Math.round(b.width * PR / 64) * 64) : 1024;
+  if (want !== rtW){ rtW = want; screenRT.setSize(rtW, Math.round(rtW / screenAsp)); }
   if (inside){
     this.scene = tunScene; this.camera = tunCam; this.after = tunLogo;
-    tunCam.aspect = b.width / b.height; tunCam.fov = 34; tunCam.updateProjectionMatrix();
+    // starts on exactly the slice of the corridor the glass showed, opens out to the corridor's own view, and closes again before the way out
+    const o = easeIO(seg(p, .16, .26)) * (1 - easeIO(seg(p, .58, .66)));
+    tunCam.aspect = b.width / b.height; tunCam.fov = THREE.MathUtils.lerp(FOV_IN, 34, o); tunCam.updateProjectionMatrix();
   } else {
     // the screen shows the same tunnel, live
-    tunCam.aspect = screenAsp; tunCam.updateProjectionMatrix();
+    tunCam.aspect = screenAsp; tunCam.fov = 34; tunCam.updateProjectionMatrix();
     renderTunnel(screenRT);
-    this.scene = oofScene; this.camera = oofCam; this.after = null; fitCam(oofCam, b, 30);
-    const Z0 = b.width < b.height ? 7 : 9.6;   // phones: start closer so the monitor is not a small box in empty space
-    if (p <= .16){ oofCam.position.set(.35 * (1 - A), .15 * (1 - A), Z0 - easeIO(A) * (Z0 - FILL_Z)); oofCam.lookAt(0, 0, 0); if (oof.mixer) oof.mixer.setTime(0); if (oof.root) oof.root.rotation.set(0, 0, 0); }
+    this.scene = oofScene; this.camera = oofCam; this.after = null;
+    // phones: start so the display spans most of the width, not a small box in empty space
+    const Z0 = b.width < b.height ? Math.min(7, SCR_HW * 1.25 / (Math.tan(THREE.MathUtils.degToRad(oofCam.fov) / 2) * oofCam.aspect)) : 9.6;
+    sheen.material.opacity = .16 * (1 - seg(p, .08, .15)) * (p <= .16 ? 1 : 0);
+    sheen.material.map.offset.x = -oofCam.position.x * .08;
+    if (p <= .16){ const e = easeIO(A); oofCam.position.set(.35 * (1 - e), .15 * (1 - e), zoomZ(Z0, FZ, e)); oofCam.lookAt(0, 0, 0); if (oof.mixer) oof.mixer.setTime(0); if (oof.root) oof.root.rotation.set(0, 0, 0); }
     else {
       const c = easeIO(C), dz = easeIO(seg(Dd, .35, 1));
-      oofCam.position.set(.15 * c + shk * Math.sin(t * 71) * .05, .05 * c + dz * .2 + shk * Math.sin(t * 93) * .04, FILL_Z + (PULL - FILL_Z) * c + dz * .7); oofCam.lookAt(.08 * c, dz * .25, 0);
+      oofCam.position.set(.15 * c + shk * Math.sin(t * 71) * .05, .05 * c + dz * .2 + shk * Math.sin(t * 93) * .04, zoomZ(FZ, PULL, c) + dz * .7); oofCam.lookAt(.08 * c, dz * .25, 0);
       if (oof.boost){   // the mark turns about its own centre with the same tilt as in the screen, then settles centred, a touch closer
         const g = easeIO(seg(Dd, .45, 1)), m = oof.mark, S = 1 - g * .4, q = markTilt(t);
         oof.boost.quaternion.copy(q); oof.boost.scale.setScalar(S);
@@ -580,7 +657,8 @@ addView($('#dive-stage'), oofScene, oofCam, function(t, dt){
     }
   }
   fadeK.style.opacity = 0;
-  fadeW.style.opacity = (Math.max(0, 1 - Math.abs(p - .16) / .014) * .45 + Math.max(0, 1 - Math.abs(p - .66) / .02) * .9 + (broke ? Math.exp(-since * 7) * .7 : 0)).toFixed(3);
+  // no white flash at either end: the hand-over is seamless now; only the break itself gives a short flash of light
+  fadeW.style.opacity = (broke ? Math.exp(-since * 7) * .35 : 0).toFixed(3);
   // the whole line arrives once, out of the depth above the mark, holds, and flies past the camera
   dwords.forEach((w, i) => {
     const u = seg(p, .185, .37), a = ease(seg(u, 0, .22)), o = seg(u, .7, 1);
@@ -661,22 +739,23 @@ setDark();
 ScrollTrigger.create({ start: 0, end: 'max', onUpdate: setDark });
 
 /* ---------------- reveals, odometers, ribbons, loop ---------------- */
-document.querySelectorAll('.rl').forEach(el => ScrollTrigger.create({ trigger: el, start: 'top 88%', once: true, onEnter: () => el.classList.add('in') }));
+document.querySelectorAll('.rl').forEach(el => ScrollTrigger.create({ trigger: el, start: 'top 88%', onEnter: () => el.classList.add('in') }));
+// no `once: true` anywhere: a trigger that kills itself inside a refresh (a page opened at #dive passes them all at once) throws in ScrollTrigger 3.12.5 and stops the 3D views
 addEventListener('scroll', () => requestAnimationFrame(revealCheck), {passive: true});
 addEventListener('hashchange', () => { let el = null; try { el = document.querySelector(location.hash); } catch (e){} if (el) lenis ? lenis.scrollTo(el, { duration: 1.2, easing: easeIO, offset: -40 }) : el.scrollIntoView(); });
-document.querySelectorAll('[data-odo]').forEach(el => ScrollTrigger.create({ trigger: el, start: 'top 90%', once: true, onEnter: () => el.querySelectorAll('.col').forEach(c => c.style.transform = `translateY(${-c.dataset.d}em)`) }));
+document.querySelectorAll('[data-odo]').forEach(el => ScrollTrigger.create({ trigger: el, start: 'top 90%', onEnter: () => el.querySelectorAll('.col').forEach(c => c.style.transform = `translateY(${-c.dataset.d}em)`) }));
 if (!reduce){
   gsap.utils.toArray('.work').forEach((c, i) => {
     const im = c.querySelector('.img'), pic = c.querySelector('.img img'), txt = c.querySelectorAll('.tags, h3, p');
     const st = im._gl = { reveal: 0, zoom: 1.35 };   // read by the WebGL card (works bend below)
-    const tl = gsap.timeline({ scrollTrigger: { trigger: c, start: 'top 92%', once: true }, delay: (i % 2) * .12 });
+    const tl = gsap.timeline({ scrollTrigger: { trigger: c, start: 'top 92%', toggleActions: 'play none none none' }, delay: (i % 2) * .12 });
     tl.from(c, { y: 70, duration: 1.4, ease: 'expo.out' }, 0)
       .fromTo(im, { clipPath: 'inset(100% 0% 0% 0% round 18px)' }, { clipPath: 'inset(0% 0% 0% 0% round 18px)', duration: 1.3, ease: 'expo.out', clearProps: 'clipPath' }, 0)
       .from(pic, { scale: 1.35, duration: 1.8, ease: 'expo.out', clearProps: 'scale' }, 0)
       .to(st, { reveal: 1, duration: 1.3, ease: 'expo.out' }, 0).to(st, { zoom: 1, duration: 1.8, ease: 'expo.out' }, 0)
       .from(txt, { y: 24, opacity: 0, duration: 1, ease: 'expo.out', stagger: .06 }, .25);
   });
-  gsap.utils.toArray('.stat').forEach((c, i) => gsap.from(c, { y: 60, duration: 1.1, ease: 'expo.out', delay: i * .07, scrollTrigger: { trigger: c, start: 'top 95%', once: true } }));
+  gsap.utils.toArray('.stat').forEach((c, i) => gsap.from(c, { y: 60, duration: 1.1, ease: 'expo.out', delay: i * .07, scrollTrigger: { trigger: c, start: 'top 95%', toggleActions: 'play none none none' } }));
 }
 // Brand ribbons, drawn in WebGL so they pass BEHIND the page text and the cards (DOM sits above the canvas).
 const ribScene = new THREE.Scene();

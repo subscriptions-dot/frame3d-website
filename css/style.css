@@ -23,6 +23,8 @@ button{font:inherit; color:inherit; background:none; border:0; cursor:pointer; p
 :focus-visible{outline:2px solid var(--blue); outline-offset:3px; border-radius:6px}
 body::before{content:""; position:fixed; inset:0 0 auto; height:env(safe-area-inset-top, 0px); z-index:60; background:var(--ground)}
 body.is-dark::before{background:var(--night)}
+/* dark sections get a dark scrollbar too, not a white strip down the right edge */
+html:has(> body.is-dark){color-scheme:dark}
 #gl{position:fixed; inset:0; width:100%; height:100%; z-index:0; display:block; background:var(--ground)}
 main, header, footer{position:relative; z-index:2}
 main{overflow-x:clip}
