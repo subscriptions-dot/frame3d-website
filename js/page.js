@@ -25,9 +25,6 @@
   }
   F3D.liftLoader = liftLoader;
   addEventListener('DOMContentLoaded', () => setTimeout(liftLoader, gl ? 6500 : 300));   // the 3D module lifts it itself within 4.8 s
-  // after the first visit the site opens from this device (sw.js, written by the export); only on the
-  // published https site, registered once the page has loaded so it never competes with the first screen
-  if ('serviceWorker' in navigator && location.protocol === 'https:') addEventListener('load', () => setTimeout(() => navigator.serviceWorker.register('sw.js').catch(() => {}), 1500));
 
   document.querySelectorAll('[data-roll]').forEach(el => {
     const t = el.textContent; el.textContent = ''; el.setAttribute('aria-label', t);
