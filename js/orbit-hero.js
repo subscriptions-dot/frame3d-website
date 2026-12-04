@@ -96,7 +96,7 @@ export function initOrbit(root, opts = {}){
   const st = { bg: 0, comp: 0, frame: 0 }; let readyRes; const readyP = new Promise(r => readyRes = r);
   const bgTex = new THREE.TextureLoader().load(ASSET((window.F3D_AV || (u => u))('../assets/images/orbit_bg.webp')), () => { st.bg = 1; }, undefined, () => { st.bg = 1; }); bgTex.colorSpace = THREE.SRGBColorSpace;
   const BG_Z = -14, BG_ASP = 1779 / 884;
-  const bg = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: bgTex, toneMapped: false, depthWrite: false }));
+  const bg = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: bgTex, toneMapped: false, depthWrite: false, transparent: true }));
   bg.position.z = BG_Z; bg.renderOrder = -10; scene.add(bg);
 
   // sparse twinkling stars between the plate and the mark
@@ -104,9 +104,9 @@ export function initOrbit(root, opts = {}){
     const n = 260, p = new Float32Array(n * 3), s = new Float32Array(n);
     for (let i = 0; i < n; i++){ p[i*3] = (Math.random() - .5) * 34; p[i*3+1] = (Math.random() - .5) * 18; p[i*3+2] = -6 - Math.random() * 6; s[i] = Math.random(); }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(p, 3)); g.setAttribute('aS', new THREE.BufferAttribute(s, 1));
-    const m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { uT: { value: 0 }, uPR: { value: PR } },
+    const m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { uT: { value: 0 }, uPR: { value: PR }, uIn: { value: 1 } },
       vertexShader: 'attribute float aS; uniform float uT, uPR; varying float vA; void main(){ vA = .25 + .75 * pow(.5 + .5 * sin(uT * (1. + aS * 2.) + aS * 40.), 3.); vec4 mv = modelViewMatrix * vec4(position, 1.); gl_PointSize = (1. + aS * 2.) * uPR; gl_Position = projectionMatrix * mv; }',
-      fragmentShader: 'varying float vA; void main(){ float d = length(gl_PointCoord - .5); gl_FragColor = vec4(vec3(.75, .85, 1.) * vA * smoothstep(.5, 0., d), 1.); }' });
+      fragmentShader: 'uniform float uIn; varying float vA; void main(){ float d = length(gl_PointCoord - .5); gl_FragColor = vec4(vec3(.75, .85, 1.) * vA * uIn * smoothstep(.5, 0., d), 1.); }' });
     const o = new THREE.Points(g, m); scene.add(o); return o;
   })();
 
@@ -359,11 +359,17 @@ export function initOrbit(root, opts = {}){
   /* ---------- loop (only while the band is on screen) ---------- */
   const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), S = new THREE.Vector3(), Pv = new THREE.Vector3();
   const dbg = { freeze: false };
-  let last = performance.now(), t = 0, spinA = 0, speed = .1, intro = 0, leanX = 0, leanY = 0, onScreen = true, raf = 0, started = false;
+  let startAt = 0, last = performance.now(), t = 0, spinA = 0, speed = .1, intro = 0, leanX = 0, leanY = 0, onScreen = true, raf = 0, started = false;
   function frame(now, manual){
     const dt = Math.min(.05, Math.max(0, (now - last) / 1000)); last = now; t += dt;
     if (ready.mark && started) intro = FAST ? 1 : Math.min(1, intro + dt / 2.4);
     const ei = 1 - Math.pow(1 - intro, 4);
+    // a page loader can stage the intro: the mark, the rings and the space behind each on its own clock
+    // ([delay, duration] in seconds from start); without it all three follow the one intro above
+    const sg = api.stage, ts = started ? (now - startAt) / 1000 : 0;
+    const ch = k => { if (!sg || !sg[k]) return ei; if (!started) return 0; const u = Math.min(1, Math.max(0, (ts - sg[k][0]) / sg[k][1])); return 1 - Math.pow(1 - u, 4); };
+    const eM = ch('mark'), eO = ch('orbit'), eB = ch('bg');
+    bg.material.opacity = eB; stars.material.uniforms.uIn.value = eB; glowA.material.uniforms.uA.value = .55 * eB; glowB.material.uniforms.uA.value = .28 * eB;
     const target = (active >= 0 ? .006 : .085) * (reduce ? .3 : 1);
     speed += (target - speed) * (1 - Math.exp(-dt * 3));
     spinA += speed * dt;
@@ -371,17 +377,17 @@ export function initOrbit(root, opts = {}){
     const kl = 1 - Math.exp(-dt * 2.5); leanX += (nx - leanX) * kl; leanY += (ny - leanY) * kl;
     world.rotation.set(leanY * .08, leanX * .12, 0);
     bg.position.set(-leanX * .5, leanY * .3, BG_Z);
-    if (!dbg.freeze) markPivot.scale.setScalar(.75 + .25 * ei);
-    if (!dbg.freeze) markPivot.rotation.set(-.12 + Math.sin(t * .5) * .06, .32 + Math.sin(t * .35) * .18 - (1 - ei) * 1.6, -.05 + Math.sin(t * .42) * .03);
+    if (!dbg.freeze) markPivot.scale.setScalar(sg && sg.mark ? (sg.markFrom ?? .4) + (1 - (sg.markFrom ?? .4)) * eM : .75 + .25 * ei);
+    if (!dbg.freeze) markPivot.rotation.set(-.12 + Math.sin(t * .5) * .06, .32 + Math.sin(t * .35) * .18 - (1 - eM) * 1.6, -.05 + Math.sin(t * .42) * .03);
     markPivot.position.y = .1 + Math.sin(t * .7) * .06;
-    orbit.scale.setScalar(.82 + .18 * ei);
+    orbit.scale.setScalar(sg && sg.orbit ? .6 + .4 * eO : .82 + .18 * ei);
     orbit.rotation.z = .2 + Math.sin(t * .12) * .025; orbit.rotation.x = -1.36 + Math.sin(t * .09) * .02;
-    bandMats.forEach(m => { m.uniforms.uT.value = t + spinA * 6; m.uniforms.uIn.value = ei; });
-    dustMat.uniforms.uT.value = spinA * 7; dustMat.uniforms.uIn.value = ei;
+    bandMats.forEach(m => { m.uniforms.uT.value = t + spinA * 6; m.uniforms.uIn.value = eO; });
+    dustMat.uniforms.uT.value = spinA * 7; dustMat.uniforms.uIn.value = eO;
     stars.material.uniforms.uT.value = t;
     for (let i = 0; i < BUB; i++){
       const b = bubData[i], a = b.a + spinA * (3.4 / b.r);
-      Pv.set(Math.cos(a) * b.r, Math.sin(a) * b.r, b.z); S.setScalar(b.s * (.6 + .4 * ei));
+      Pv.set(Math.cos(a) * b.r, Math.sin(a) * b.r, b.z); S.setScalar(b.s * (sg && sg.orbit ? eO : .6 + .4 * ei));
       M.compose(Pv, Q, S); bubbles.setMatrixAt(i, M);
     }
     bubbles.instanceMatrix.needsUpdate = true;
@@ -390,7 +396,7 @@ export function initOrbit(root, opts = {}){
       const a = P.a + spinA * (3.4 / P.r);
       P.g.position.set(Math.cos(a) * P.r, Math.sin(a) * P.r, 0);
       P.g.quaternion.copy(orbit.quaternion).invert();               // halo + ring face the camera
-      const s = P.base * (1 + P.hov * .45) * (.5 + .5 * ei) * (1 + Math.sin(t * 1.3 + i) * .03);
+      const s = P.base * (1 + P.hov * .45) * (sg && sg.orbit ? Math.max(.001, eO) : .5 + .5 * ei) * (1 + Math.sin(t * 1.3 + i) * .03);
       P.shell.scale.setScalar(s); P.core.scale.setScalar(s * (1 + Math.sin(t * 2 + i * 2) * .08));
       P.halo.scale.setScalar(s * (1 + P.hov * .6)); P.halo.material.uniforms.uA.value = .45 + P.hov * .6;
       P.ring.scale.setScalar(s); P.ring.material.uniforms.uT.value = t + i * .7; P.ring.material.uniforms.uH.value = P.hov;
@@ -410,7 +416,10 @@ export function initOrbit(root, opts = {}){
   const api = {
     ready: readyP, progress: () => (st.bg * .45 + st.comp * .4 + st.frame * .15),
     planets, open, close, cam, world, markPivot, orbit, dbg,
-    start(){ started = true; root.classList.add('in'); },   // play the intro (the page calls this after its loader)
+    stage: null,   // set by a page loader before start(): { mark: [delay, dur], orbit: [...], bg: [...], markFrom }
+    start(){ started = true; startAt = performance.now(); root.classList.add('in'); },
+    // where the mark is on screen (CSS px inside the band), for a loader that opens onto it
+    markScreen(){ const v = new THREE.Vector3(); markPivot.getWorldPosition(v); v.project(cam); const r = canvas.getBoundingClientRect(); return { x: r.left + (v.x * .5 + .5) * r.width, y: r.top + (-v.y * .5 + .5) * r.height }; },   // play the intro (the page calls this after its loader)
     step(n = 1, ms = 16.7){ for (let i = 0; i < n; i++) frame(last + ms, true); },   // debug: step frames when rAF is paused
     get speed(){ return speed; }
   };

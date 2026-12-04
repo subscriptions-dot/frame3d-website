@@ -56,10 +56,10 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@200;300;400;500;600&family=Inter:wght@400;500&family=JetBrains+Mono:wght@400;500&display=swap" media="print" onload="this.media='all'">
 <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@200;300;400;500;600&family=Inter:wght@400;500&family=JetBrains+Mono:wght@400;500&display=swap"></noscript>
 <script>try{var t=localStorage.getItem("f3d-theme");if(t==="dark")document.documentElement.classList.add("dark")}catch(e){}</script>
-<link rel="stylesheet" href="css/orbit-hero.css?v=20261204103909">
-<link rel="modulepreload" href="js/orbit-hero.js?v=20261204103909">
+<link rel="stylesheet" href="css/orbit-hero.css?v=20261204122216">
+<link rel="modulepreload" href="js/orbit-hero.js?v=20261204122216">
 <link rel="preload" as="image" href="assets/images/orbit_bg.avif" type="image/avif" crossorigin="anonymous">
-<link rel="stylesheet" href="css/style.css?v=20261204103909">
+<link rel="stylesheet" href="css/style.css?v=20261204122216">
 </head>
 <body>
 <canvas id="gl" aria-hidden="true"></canvas>
@@ -71,17 +71,41 @@
         <linearGradient id="lg2" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#63A2FF"/><stop offset=".55" stop-color="#6A5CFA"/><stop offset="1" stop-color="#8B3DDF"/></linearGradient>
       </defs>
 </svg>
-<div id="loader" role="status" aria-live="polite">
-  <div class="lo-in">
-    <svg viewBox="0 0 120 120" aria-hidden="true">
-      <rect class="lo-ring" x="12" y="38" width="68" height="68" rx="20" fill="none" stroke="url(#lg1)" stroke-width="12"/>
-      <rect class="lo-tile" x="46" y="18" width="52" height="52" rx="16" fill="url(#lg2)"/>
-    </svg>
-    <div class="lo-num"><span id="lo-n">0</span></div>
-    <div class="lo-bar"><i id="lo-bar"></i></div>
-    <div class="mono">Loading 3D scenes</div>
-  </div>
+<div id="loader" role="status" aria-live="polite" aria-label="Loading">
+  <canvas id="lo-cv" aria-hidden="true"></canvas>
+  <div class="lo-lab" id="lo-lab">Entering depth · 000</div>
 </div>
+<script>/* warp loader: runs from the first paint, before the 3D module arrives. You fly through the stars faster as the
+   page loads; on finish it bursts, slows and fades while the galaxy grows in behind it. The module drives it via F3D_WARP. */
+(() => {
+  const ld = document.getElementById('loader'), cv = document.getElementById('lo-cv'), lab = document.getElementById('lo-lab');
+  const g = cv && cv.getContext('2d'); if (!g) return;
+  const rm = matchMedia('(prefers-reduced-motion: reduce)').matches, K = rm ? .25 : 1;
+  const seg = (x, a, b) => Math.max(0, Math.min(1, (x - a) / (b - a))), eo = x => 1 - Math.pow(1 - x, 4), eio = x => x < .5 ? 8 * x ** 4 : 1 - Math.pow(-2 * x + 2, 4) / 2;
+  let W, H; const DPR = Math.min(2, devicePixelRatio || 1);
+  const size = () => { W = cv.width = innerWidth * DPR; H = cv.height = innerHeight * DPR; }; size(); addEventListener('resize', size);
+  const st = []; for (let i = 0; i < 650; i++) st.push({ x: (Math.random() - .5) * 2, y: (Math.random() - .5) * 2, z: Math.random(), c: Math.random() });
+  let sp = .15 * K, fade = 1, last = performance.now();
+  const draw = now => { if (!ld.isConnected) return; const dt = Math.min(.05, (now - last) / 1000); last = now;
+    g.fillStyle = `rgba(5,6,11,${.35 + .4 * (1 - Math.min(1, sp / 3))})`; g.fillRect(0, 0, W, H);
+    const cx = W / 2, cy = H * .53, f = Math.min(W, H) * .175;
+    for (const s of st){ const z0 = s.z; s.z -= sp * dt * .35; if (s.z <= .02){ s.z = 1; s.x = (Math.random() - .5) * 2; s.y = (Math.random() - .5) * 2; continue; }
+      const a = Math.min(1, (1 - s.z) * 1.4) * fade;
+      g.strokeStyle = s.c < .5 ? `rgba(120,190,255,${a})` : s.c < .8 ? `rgba(170,140,255,${a})` : `rgba(235,240,255,${a})`;
+      g.lineWidth = (1 - s.z) * 2.2 * DPR; g.beginPath(); g.moveTo(cx + s.x / z0 * f, cy + s.y / z0 * f); g.lineTo(cx + s.x / s.z * f, cy + s.y / s.z * f); g.stroke(); }
+    requestAnimationFrame(draw); };
+  requestAnimationFrame(draw);
+  window.F3D_WARP = {
+    tick(v){ sp = (.15 + eo(v) * 3.2) * K; lab.textContent = 'Entering depth · ' + String(Math.round(v * 100)).padStart(3, '0'); },
+    finish(done){ lab.style.opacity = 0; const s0 = sp, t0 = performance.now();
+      const k = now => { const u = Math.min(1, (now - t0) / 1500);
+        sp = u < .15 ? s0 * (1 + u * 4) : s0 * 1.6 * (1 - eo(seg(u, .15, 1))) + .02; fade = 1 - seg(u, .25, 1);
+        ld.style.background = `rgba(5,6,11,${1 - eio(seg(u, .2, .9))})`; cv.style.opacity = 1 - seg(u, .35, 1);
+        if (u < 1) requestAnimationFrame(k); else done && done(); };
+      requestAnimationFrame(k); }
+  };
+})();
+</script>
 
 <div class="cursor" aria-hidden="true"><i class="eye r"></i><i class="eye c"></i><span class="cursor-label"></span></div>
 
@@ -280,8 +304,8 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/ScrollTrigger.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/lenis@1.1.13/dist/lenis.min.js"></script>
 
-<script src="js/page.js?v=20261204103909"></script>
+<script src="js/page.js?v=20261204122216"></script>
 
-<script type="module" src="js/main.js?v=20261204103909"></script>
+<script type="module" src="js/main.js?v=20261204122216"></script>
 </body>
 </html>

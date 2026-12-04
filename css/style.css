@@ -48,17 +48,10 @@ main{overflow-x:clip}
 .pill:hover .dot{transform:scale(1.8)}
 
 /* loader */
-#loader{position:fixed; inset:0; z-index:100; background:var(--ground); display:grid; place-items:center; transition:clip-path .55s var(--e1); clip-path:inset(0 0 0 0)}
-#loader.done{clip-path:inset(0 0 100% 0)}
-.no-3d #gl{display:none}
-#loader .lo-in{display:grid; justify-items:center; gap:22px}
-#loader svg{width:88px; height:88px}
-#loader .lo-ring{stroke-dasharray:240; stroke-dashoffset:240; animation:draw 1.4s var(--e1) forwards}
-#loader .lo-tile{transform-box:fill-box; transform-origin:center; transform:scale(.6) translate(-10px,10px); opacity:0; animation:pop .9s .5s var(--e1) forwards}
-@keyframes draw{to{stroke-dashoffset:0}} @keyframes pop{to{transform:none; opacity:1}}
-#loader .lo-num{font-family:var(--display); font-weight:200; font-size:64px; line-height:1; font-variant-numeric:tabular-nums; letter-spacing:-.03em}
-#loader .lo-bar{width:180px; height:1px; background:var(--ground-2); position:relative; overflow:hidden}
-#loader .lo-bar i{position:absolute; inset:0; background:var(--ink); transform-origin:left; transform:scaleX(0)}
+#loader{position:fixed; inset:0; z-index:100; background:#05060B; color:#F2F4F8; overflow:hidden; transition:opacity .6s var(--e1)}
+#loader.done{opacity:0; pointer-events:none}
+#loader canvas{position:absolute; inset:0; width:100%; height:100%; display:block}
+#loader .lo-lab{position:absolute; left:50%; bottom:7vh; transform:translateX(-50%); white-space:nowrap; font-family:"JetBrains Mono",ui-monospace,Menlo,monospace; font-size:11px; letter-spacing:.2em; text-transform:uppercase; color:#8E98B0; font-variant-numeric:tabular-nums; transition:opacity .4s}
 
 /* cursor: two eyes + trail */
 .cursor{position:fixed; left:0; top:0; z-index:90; pointer-events:none; display:none}

@@ -10,7 +10,7 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { SMAAPass } from 'three/addons/postprocessing/SMAAPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { Reflector } from 'three/addons/objects/Reflector.js';
-import { initOrbit } from './orbit-hero.js?v=20261204103909';
+import { initOrbit } from './orbit-hero.js?v=20261204122216';
 
 const F = window.F3D, reduce = F.reduce;
 const $ = s => document.querySelector(s);
@@ -33,7 +33,7 @@ if (window.Lenis && (!reduce || touchDev)){
   gsap.ticker.lagSmoothing(0);
   lenis.stop(); F.lenis = lenis;
 }
-const BUILD = '20261204103909';
+const BUILD = '20261204122216';
 // A heading that waits for its reveal must never stay hidden: a jump (anchor, hash, fast scroll) can skip
 // the trigger, so anything already at or above 88% of the screen is shown.
 function revealCheck(){ document.querySelectorAll('.rl:not(.in)').forEach(el => { if (el.getBoundingClientRect().top < innerHeight * .88) el.classList.add('in'); }); }
@@ -105,9 +105,9 @@ if (mobile){ grain.enabled = false; bloom.setSize(innerWidth / BLOOM_DIV, innerH
 
 /* ---------------- loading ---------------- */
 const manager = new THREE.LoadingManager();
-const loN = $('#lo-n'), loBar = $('#lo-bar'); let shown = 0, target = 0;
+const WARP = window.F3D_WARP; let shown = 0, target = 0;
 manager.onProgress = (u, done, total) => { target = done / total; };
-const loTick = () => { const o = window.F3D_ORBIT; if (o && !finished) target = .12 + .88 * o.progress(); shown += (target - shown) * .12; loN.textContent = Math.round(shown * 100); loBar.style.transform = `scaleX(${shown})`; };
+const loTick = () => { const o = window.F3D_ORBIT; if (o && !finished) target = .12 + .88 * o.progress(); shown += (target - shown) * .12; WARP && WARP.tick(shown); };
 gsap.ticker.add(loTick);
 let finished = false;
 // Shader warm-up, one scene per idle slot after the page is up (it used to block the loader for seconds on phones).
@@ -121,18 +121,20 @@ function warmLater(){
 function finishLoader(){
   if (finished) return; finished = true; target = 1;
   setTimeout(() => requestAnimationFrame(() => {
-    gsap.ticker.remove(loTick); loN.textContent = '100'; loBar.style.transform = 'scaleX(1)';
-    document.documentElement.classList.remove('no-3d'); const ld = $('#loader'); ld && ld.classList.add('done'); lenis && lenis.start(); scrollTo(0, 0);
+    gsap.ticker.remove(loTick); WARP && WARP.tick(1);
+    document.documentElement.classList.remove('no-3d'); const ld = $('#loader'); if (ld) WARP ? WARP.finish(() => ld.classList.add('done')) : ld.classList.add('done'); lenis && lenis.start(); scrollTo(0, 0);
     let hashEl = null; try { hashEl = location.hash.length > 1 && document.querySelector(location.hash); } catch (e){}
     if (hashEl) setTimeout(() => { lenis ? lenis.scrollTo(hashEl, { immediate: true, force: true }) : hashEl.scrollIntoView(); revealCheck(); }, 80);
-    setTimeout(() => orbit.start(), 60);
+    // the galaxy grows out of the warp: space first, then the mark, then the rings
+    orbit.stage = { bg: [.2, 1.4], mark: [.35, 1.6], orbit: [.55, 1.9], markFrom: .25 };
+    setTimeout(() => orbit.start(), WARP ? 250 : 60);
     // the two heavy models (and the big deferred pictures) load only when the monitor section gets
     // close, on every device: nothing heavy competes with the first screen. Desktop starts further ahead.
     // An IntersectionObserver, not a ScrollTrigger: a trigger created this late and killing itself broke
     // ScrollTrigger on fast jumps.
     const io = new IntersectionObserver(es => { if (es.some(e => e.isIntersecting)){ io.disconnect(); loadShatter(); loadDeferred(); } }, { rootMargin: mobile ? '150% 0px 150% 0px' : '250% 0px 250% 0px' });
     io.observe($('#dive-stage'));
-    setTimeout(() => { const l = $('#loader'); l && l.remove(); }, 700);
+    setTimeout(() => { const l = $('#loader'); l && l.remove(); }, 2200);
     ScrollTrigger.refresh();
     setTimeout(warmLater, 1600);   // after the banner intro has started
   }), 220);   // the count runs up to 100 first
