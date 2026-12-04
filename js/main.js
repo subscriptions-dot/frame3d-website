@@ -10,7 +10,7 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { SMAAPass } from 'three/addons/postprocessing/SMAAPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { Reflector } from 'three/addons/objects/Reflector.js';
-import { initOrbit } from './orbit-hero.js?v=20261204102801';
+import { initOrbit } from './orbit-hero.js?v=20261204103303';
 
 const F = window.F3D, reduce = F.reduce;
 const $ = s => document.querySelector(s);
@@ -33,7 +33,7 @@ if (window.Lenis && (!reduce || touchDev)){
   gsap.ticker.lagSmoothing(0);
   lenis.stop(); F.lenis = lenis;
 }
-const BUILD = '20261204102801';
+const BUILD = '20261204103303';
 // A heading that waits for its reveal must never stay hidden: a jump (anchor, hash, fast scroll) can skip
 // the trigger, so anything already at or above 88% of the screen is shown.
 function revealCheck(){ document.querySelectorAll('.rl:not(.in)').forEach(el => { if (el.getBoundingClientRect().top < innerHeight * .88) el.classList.add('in'); }); }
@@ -107,7 +107,7 @@ if (mobile){ grain.enabled = false; bloom.setSize(innerWidth / BLOOM_DIV, innerH
 const manager = new THREE.LoadingManager();
 const loN = $('#lo-n'), loBar = $('#lo-bar'); let shown = 0, target = 0;
 manager.onProgress = (u, done, total) => { target = done / total; };
-const loTick = () => { shown += (target - shown) * .12; loN.textContent = Math.round(shown * 100); loBar.style.transform = `scaleX(${shown})`; };
+const loTick = () => { const o = window.F3D_ORBIT; if (o && !finished) target = .12 + .88 * o.progress(); shown += (target - shown) * .12; loN.textContent = Math.round(shown * 100); loBar.style.transform = `scaleX(${shown})`; };
 gsap.ticker.add(loTick);
 let finished = false;
 // Shader warm-up, one scene per idle slot after the page is up (it used to block the loader for seconds on phones).
@@ -120,7 +120,7 @@ function warmLater(){
 }
 function finishLoader(){
   if (finished) return; finished = true; target = 1;
-  requestAnimationFrame(() => {
+  setTimeout(() => requestAnimationFrame(() => {
     gsap.ticker.remove(loTick); loN.textContent = '100'; loBar.style.transform = 'scaleX(1)';
     document.documentElement.classList.remove('no-3d'); const ld = $('#loader'); ld && ld.classList.add('done'); lenis && lenis.start(); scrollTo(0, 0);
     let hashEl = null; try { hashEl = location.hash.length > 1 && document.querySelector(location.hash); } catch (e){}
@@ -135,13 +135,16 @@ function finishLoader(){
     setTimeout(() => { const l = $('#loader'); l && l.remove(); }, 700);
     ScrollTrigger.refresh();
     setTimeout(warmLater, 1600);   // after the banner intro has started
-  });
+  }), 220);   // the count runs up to 100 first
 }
-// The loader no longer waits for every picture: it lifts once the fonts are in (2.5 s at most) and the
-// textures keep streaming in behind the page. Each 3D view waits for its own pictures.
-// No minimum wait: up as soon as the fonts are in, or 0.7 s at most (they swap in later if slower).
-Promise.race([document.fonts ? document.fonts.ready : Promise.resolve(), new Promise(r => setTimeout(r, 700))]).then(finishLoader);
-setTimeout(finishLoader, 1500);
+// The loader lifts when the top banner has really drawn its first frame (its picture in, its shaders
+// built) and the fonts are in, not before: lifting at the fonts alone left 1-2 s of black under it.
+// The count follows those steps. 4.5 s at most, so a slow network never keeps the page shut.
+function waitForFirstScreen(){
+  const wait = (p, ms) => Promise.race([p, new Promise(r => setTimeout(r, ms))]);
+  Promise.all([wait(document.fonts ? document.fonts.ready : Promise.resolve(), 1500), wait(orbit.ready, 4500)]).then(finishLoader);
+  setTimeout(finishLoader, 4600);
+}
 const texLoader = new THREE.TextureLoader(manager), lazyGltf = new GLTFLoader();
 // the Quest model is Draco-compressed (1.1 MB -> 0.35 MB); the decoder only downloads when that model loads
 lazyGltf.setDRACOLoader(new DRACOLoader().setDecoderPath('https://cdn.jsdelivr.net/npm/three@0.165.0/examples/jsm/libs/draco/gltf/'));
@@ -211,6 +214,7 @@ const ltex = url => { const t = tex(url); t.generateMipmaps = true; return t; };
 function rrGeo(w, h, r){ const g = new THREE.ShapeGeometry(rr(new THREE.Shape(), w, h, r), 8); const p = g.attributes.position, uv = g.attributes.uv; for (let i = 0; i < p.count; i++) uv.setXY(i, p.getX(i) / w + .5, p.getY(i) / h + .5); return g; }
 function canvasTex(w, h, draw){ const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; const redraw = () => { g.clearRect(0, 0, w, h); draw(g, w, h); t.needsUpdate = true; }; redraw(); document.fonts && document.fonts.ready.then(redraw); return t; }
 const orbit = initOrbit($('#top')); window.F3D_ORBIT = orbit;   // debug handle (step frames when the tab is in the background)
+waitForFirstScreen();
 
 
 /* ================= STATEMENT words converge + REEL card bends and grows ================= */

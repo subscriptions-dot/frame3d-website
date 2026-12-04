@@ -8,7 +8,7 @@
 
   // Loader watchdog. The 3D module lifts the loader itself; if that module never runs (WebGL refused,
   // an import blocked, an older browser engine), the page used to sit at "0" forever. Seen in a VR
-  // browser on Quest. So: no WebGL at all lifts it at once; otherwise after 6 s at most, and the page
+  // browser on Quest. So: no WebGL at all lifts it at once; otherwise after 6.5 s at most, and the page
   // carries on without the 3D banner.
   window.addEventListener('error', e => { F3D.err = String(e.message || e.type); }, true);
   let gl = null;
@@ -24,7 +24,7 @@
     setTimeout(() => l.remove(), 1300);
   }
   F3D.liftLoader = liftLoader;
-  addEventListener('DOMContentLoaded', () => setTimeout(liftLoader, gl ? 3500 : 300));
+  addEventListener('DOMContentLoaded', () => setTimeout(liftLoader, gl ? 6500 : 300));   // the 3D module lifts it itself within 4.8 s
 
   document.querySelectorAll('[data-roll]').forEach(el => {
     const t = el.textContent; el.textContent = ''; el.setAttribute('aria-label', t);

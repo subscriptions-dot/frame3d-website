@@ -92,7 +92,9 @@ export function initOrbit(root, opts = {}){
   scene.environment = pmrem.fromScene(new RoomEnvironment(), .04).texture; scene.environmentIntensity = .6;
 
   // space plate (logo, ring and planets painted out of the owner's PSD); the glass refracts it
-  const bgTex = new THREE.TextureLoader().load(ASSET((window.F3D_AV || (u => u))('../assets/images/orbit_bg.webp'))); bgTex.colorSpace = THREE.SRGBColorSpace;
+  // first-screen readiness for the page loader: the plate is in, the shaders are built, a frame is on screen
+  const st = { bg: 0, comp: 0, frame: 0 }; let readyRes; const readyP = new Promise(r => readyRes = r);
+  const bgTex = new THREE.TextureLoader().load(ASSET((window.F3D_AV || (u => u))('../assets/images/orbit_bg.webp')), () => { st.bg = 1; }, undefined, () => { st.bg = 1; }); bgTex.colorSpace = THREE.SRGBColorSpace;
   const BG_Z = -14, BG_ASP = 1779 / 884;
   const bg = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: bgTex, toneMapped: false, depthWrite: false }));
   bg.position.z = BG_Z; bg.renderOrder = -10; scene.add(bg);
@@ -395,14 +397,18 @@ export function initOrbit(root, opts = {}){
       P.hit.scale.setScalar(Math.max(s * 2, .38));
     });
     composer.render();
+    if (!st.frame && st.bg && st.comp){ st.frame = 1; requestAnimationFrame(() => readyRes()); }   // presented on the next frame
     placePop(dt);
     if (!manual && onScreen) raf = requestAnimationFrame(frame);
   }
   const loop = () => { cancelAnimationFrame(raf); last = performance.now(); raf = requestAnimationFrame(frame); };
   new IntersectionObserver(es => { const v = es[0].isIntersecting; if (v && !onScreen){ onScreen = true; loop(); } else if (!v){ onScreen = false; cancelAnimationFrame(raf); close(); } }, { threshold: 0 }).observe(root);
+  // build every shader of the banner without blocking the page (parallel compile where the GPU driver offers it)
+  (renderer.compileAsync ? renderer.compileAsync(scene, cam) : Promise.resolve(renderer.compile(scene, cam))).catch(() => {}).then(() => { st.comp = 1; });
   loop();
 
   const api = {
+    ready: readyP, progress: () => (st.bg * .45 + st.comp * .4 + st.frame * .15),
     planets, open, close, cam, world, markPivot, orbit, dbg,
     start(){ started = true; root.classList.add('in'); },   // play the intro (the page calls this after its loader)
     step(n = 1, ms = 16.7){ for (let i = 0; i < n; i++) frame(last + ms, true); },   // debug: step frames when rAF is paused
