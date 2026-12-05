@@ -82,7 +82,8 @@ export function initOrbit(root, opts = {}){
   if (FAST) root.classList.add('fast');
 
   const canvas = $('.o-gl');
-  const PR = Math.min(devicePixelRatio, fine ? 2 : 1.25);   // phones: lighter, the banner runs every frame
+  const LITE = !!(window.F3D && window.F3D.lite);   // headsets: 1x pixels, no MSAA, targets freed off screen
+  const PR = LITE ? 1 : Math.min(devicePixelRatio, fine ? 2 : 1.25);   // phones: lighter, the banner runs every frame
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
   renderer.setPixelRatio(PR);
   renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = .95;
@@ -228,10 +229,12 @@ export function initOrbit(root, opts = {}){
   const hits = planets.map(p => p.hit);
 
   /* ---------- post: MSAA target so glass edges stay clean ---------- */
-  const rt = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: fine ? 4 : 2 });
+  const rt = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: LITE ? 0 : fine ? 4 : 2 });
   const composer = new EffectComposer(renderer, rt);
   composer.addPass(new RenderPass(scene, cam));
-  composer.addPass(new UnrealBloomPass(new THREE.Vector2(256, 256), .7, .5, .7));
+  const bloomPass = new UnrealBloomPass(new THREE.Vector2(256, 256), .7, .5, .7); composer.addPass(bloomPass);
+  // off screen on a headset: give the post targets back (three makes them again on the next render)
+  const freeTargets = () => { if (!LITE) return; [composer.renderTarget1, composer.renderTarget2, bloomPass.renderTargetBright, ...bloomPass.renderTargetsHorizontal, ...bloomPass.renderTargetsVertical].forEach(t => t && t.dispose()); };
   composer.addPass(new OutputPass());
 
   /* ---------- layout ---------- */
@@ -408,7 +411,7 @@ export function initOrbit(root, opts = {}){
     if (!manual && onScreen) raf = requestAnimationFrame(frame);
   }
   const loop = () => { cancelAnimationFrame(raf); last = performance.now(); raf = requestAnimationFrame(frame); };
-  new IntersectionObserver(es => { const v = es[0].isIntersecting; if (v && !onScreen){ onScreen = true; loop(); } else if (!v){ onScreen = false; cancelAnimationFrame(raf); close(); } }, { threshold: 0 }).observe(root);
+  new IntersectionObserver(es => { const v = es[0].isIntersecting; if (v && !onScreen){ onScreen = true; loop(); } else if (!v){ onScreen = false; cancelAnimationFrame(raf); close(); freeTargets(); } }, { threshold: 0 }).observe(root);
   // build every shader of the banner without blocking the page (parallel compile where the GPU driver offers it)
   (renderer.compileAsync ? renderer.compileAsync(scene, cam) : Promise.resolve(renderer.compile(scene, cam))).catch(() => {}).then(() => { st.comp = 1; });
   loop();

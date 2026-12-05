@@ -10,7 +10,7 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { SMAAPass } from 'three/addons/postprocessing/SMAAPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { Reflector } from 'three/addons/objects/Reflector.js';
-import { initOrbit } from './orbit-hero.js?v=20261204122216';
+import { initOrbit } from './orbit-hero.js?v=20261206030057';
 
 const F = window.F3D, reduce = F.reduce;
 const $ = s => document.querySelector(s);
@@ -31,9 +31,9 @@ if (window.Lenis && (!reduce || touchDev)){
   lenis.on('scroll', e => { F.vel = e.velocity * 60; F.velT = performance.now(); ScrollTrigger.update(); });
   gsap.ticker.add(t => lenis.raf(t * 1000));
   gsap.ticker.lagSmoothing(0);
-  lenis.stop(); F.lenis = lenis;
+  F.lenis = lenis;   // never stopped: the page scrolls while the 3D still loads
 }
-const BUILD = '20261204122216';
+const BUILD = '20261206030057';
 // A heading that waits for its reveal must never stay hidden: a jump (anchor, hash, fast scroll) can skip
 // the trigger, so anything already at or above 88% of the screen is shown.
 function revealCheck(){ document.querySelectorAll('.rl:not(.in)').forEach(el => { if (el.getBoundingClientRect().top < innerHeight * .88) el.classList.add('in'); }); }
@@ -46,7 +46,8 @@ ScrollTrigger.create({ start: 0, end: 'max', onUpdate: self => { const y = self.
 /* ---------------- renderer + views ---------------- */
 const canvas = $('#gl');
 const mobile = !matchMedia('(hover: hover)').matches || innerWidth < 720;
-let PR = Math.min(devicePixelRatio, mobile ? 1 : 1.5);
+const LITE = !!(window.F3D && F3D.lite), small = mobile || LITE;   // LITE: headsets, see the page script
+let PR = Math.min(devicePixelRatio, small ? 1 : 1.5);
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
 renderer.setPixelRatio(PR); renderer.setSize(innerWidth, innerHeight, false);
 renderer.toneMapping = THREE.NoToneMapping; renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -89,7 +90,7 @@ const ca = new ShaderPass({ uniforms: { tDiffuse: { value: null }, uAmt: { value
       gl_FragColor = vec4(texture2D(tDiffuse, a).r, texture2D(tDiffuse, vUv).g, texture2D(tDiffuse, b).b, 1.); }` });
 ca.enabled = false; composer.addPass(ca);
 composer.addPass(new OutputPass());
-const smaa = mobile ? null : new SMAAPass(innerWidth * PR, innerHeight * PR); if (smaa) composer.addPass(smaa);
+const smaa = small ? null : new SMAAPass(innerWidth * PR, innerHeight * PR); if (smaa) composer.addPass(smaa);
 const grain = new ShaderPass({
   uniforms: { tDiffuse: { value: null }, uTime: { value: 0 }, uAmt: { value: .04 } },
   vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.); }',
@@ -100,8 +101,8 @@ const grain = new ShaderPass({
 });
 composer.addPass(grain);
 // Phones: no film grain (invisible at that size, a full-screen pass every frame) and a quarter-size bloom.
-const BLOOM_DIV = mobile ? 4 : 2;
-if (mobile){ grain.enabled = false; bloom.setSize(innerWidth / BLOOM_DIV, innerHeight / BLOOM_DIV); }
+const BLOOM_DIV = small ? 4 : 2;
+if (small){ grain.enabled = false; bloom.setSize(innerWidth / BLOOM_DIV, innerHeight / BLOOM_DIV); }
 
 /* ---------------- loading ---------------- */
 const manager = new THREE.LoadingManager();
@@ -122,7 +123,7 @@ function finishLoader(){
   if (finished) return; finished = true; target = 1;
   setTimeout(() => requestAnimationFrame(() => {
     gsap.ticker.remove(loTick); WARP && WARP.tick(1);
-    document.documentElement.classList.remove('no-3d'); const ld = $('#loader'); if (ld) WARP ? WARP.finish(() => ld.classList.add('done')) : ld.classList.add('done'); lenis && lenis.start(); scrollTo(0, 0);
+    document.documentElement.classList.remove('no-3d'); const ld = $('#loader'); if (ld) WARP ? WARP.finish(() => ld.classList.add('done')) : ld.classList.add('done');
     let hashEl = null; try { hashEl = location.hash.length > 1 && document.querySelector(location.hash); } catch (e){}
     if (hashEl) setTimeout(() => { lenis ? lenis.scrollTo(hashEl, { immediate: true, force: true }) : hashEl.scrollIntoView(); revealCheck(); }, 80);
     // the galaxy grows out of the warp: space first, then the mark, then the rings
@@ -144,7 +145,7 @@ function finishLoader(){
 // The count follows those steps. 4.5 s at most, so a slow network never keeps the page shut.
 function waitForFirstScreen(){
   const wait = (p, ms) => Promise.race([p, new Promise(r => setTimeout(r, ms))]);
-  Promise.all([wait(document.fonts ? document.fonts.ready : Promise.resolve(), 1500), wait(orbit.ready, 4500)]).then(finishLoader);
+  wait(orbit.ready, 4500).then(finishLoader);   // the text no longer waits for this; only the galaxy does
   setTimeout(finishLoader, 4600);
 }
 const texLoader = new THREE.TextureLoader(manager), lazyGltf = new GLTFLoader();
@@ -227,7 +228,7 @@ if (!reduce) ScrollTrigger.create({ trigger: '#st-h', start: 'top bottom', end: 
   const q = 1 - ease(s.progress); stWords.forEach(w => w.style.transform = `translate3d(${w.dataset.dir * q * ST_X}vw,0,0)`);
 }});
 
-const lounge = tex(mobile ? 'assets/images/lounge_m.webp' : 'assets/images/lounge.webp'), aurora = tex(mobile ? 'assets/images/aurora_m.webp' : 'assets/images/aurora.webp');   // phones: 960 px copies
+const lounge = tex(small ? 'assets/images/lounge_m.webp' : 'assets/images/lounge.webp'), aurora = tex(small ? 'assets/images/aurora_m.webp' : 'assets/images/aurora.webp');   // phones: 960 px copies
 const reelU = {
   uTex: { value: lounge }, uTex2: { value: aurora }, uMix: { value: 0 }, uAspect: { value: 16 / 9 },
   uBox: { value: new THREE.Vector4(0, 0, 100, 100) }, uView: { value: new THREE.Vector2(innerWidth, innerHeight) },
@@ -369,7 +370,7 @@ glowVox.forEach((v, i) => { voxGlow.setMatrixAt(i, _m.compose(_v.set(v.x, v.y, v
 F.dbg.vox = { voxDark, voxGlow, beams, tunScene };
 // pages on the walls: the site's own pictures hang along both sides, so the corridor reads as "inside the web"
 {
-  const pics = mobile ? ['assets/images/car_m.webp', 'assets/images/galaxy_m.webp', 'assets/images/lounge_m.webp', 'assets/images/games_m.webp', 'assets/images/addons_m.webp', 'assets/images/voice_m.webp', 'assets/images/aurora_m.webp', 'assets/images/reef_m.webp']
+  const pics = small ? ['assets/images/car_m.webp', 'assets/images/galaxy_m.webp', 'assets/images/lounge_m.webp', 'assets/images/games_m.webp', 'assets/images/addons_m.webp', 'assets/images/voice_m.webp', 'assets/images/aurora_m.webp', 'assets/images/reef_m.webp']
     : ['assets/images/car.webp', 'assets/images/galaxy.webp', 'assets/images/lounge.webp', 'assets/images/games.webp', 'assets/images/addons.webp', 'assets/images/voice.webp', 'assets/images/aurora.webp', 'assets/images/reef.webp'];
   const pg = new THREE.PlaneGeometry(1, 1), PER = mobile ? 2 : 3, N = pics.length * PER, step = TUN.L / N;
   const frames = new THREE.InstancedMesh(pg, streamed(new THREE.MeshBasicMaterial({ color: new THREE.Color('#6E7BFF').multiplyScalar(1.5), toneMapped: false })), N);
@@ -447,7 +448,7 @@ function renderTunnel(target){
   const ac = renderer.autoClear; renderer.autoClear = false; renderer.clearDepth(); renderer.render(tunLogo, tunCam); renderer.autoClear = ac;
   renderer.setRenderTarget(null);
 }
-const screenRT = new THREE.WebGLRenderTarget(1024, 640, { samples: mobile ? 0 : 4 });
+const screenRT = new THREE.WebGLRenderTarget(1024, 640, { samples: small ? 0 : 4 });
 screenRT.texture.repeat.set(1, -1); screenRT.texture.offset.set(0, 1);   // glTF UVs run top-down
 let screenAsp = 1.6;
 const DISP = { x: 1.34, y: 1.14 };          // a larger, wider display than the baked one
@@ -551,7 +552,7 @@ const fillZ = cam => { const t = Math.tan(THREE.MathUtils.degToRad(cam.fov) / 2)
 const fillFov = (cam, z) => 2 * THREE.MathUtils.radToDeg(Math.atan(z * Math.tan(THREE.MathUtils.degToRad(cam.fov) / 2) / SCR_HH * T17));
 // a zoom that grows the picture evenly with the scroll (moving the camera evenly makes it rush at the end)
 const zoomZ = (z0, z1, e) => 1 / THREE.MathUtils.lerp(1 / z0, 1 / z1, e);
-let rtW = 0; const RT_MAX = Math.min(4096, renderer.capabilities.maxTextureSize);
+let rtW = 0; const RT_MAX = Math.min(LITE ? 2048 : 4096, renderer.capabilities.maxTextureSize);
 const _tiltE = new THREE.Euler(), _tiltQ = new THREE.Quaternion();
 const markTilt = t => _tiltQ.setFromEuler(_tiltE.set(.14 + .05 * Math.sin(t * .8), -.26 + .12 * Math.sin(t * .55), .05 * Math.sin(t * .6)));
 const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _qa = new THREE.Quaternion(), _qb = new THREE.Quaternion(), _qi = new THREE.Quaternion();
@@ -922,6 +923,7 @@ if (!reduce && F.fine){
 /* ---------------- main loop ---------------- */
 document.documentElement.classList.add('gl-ready');
 const clock = new THREE.Clock();
+const idleCol = new THREE.Color(); let idleDrawn = false;
 gsap.ticker.add(() => { try { frame(); } catch (e){ if (!window.__f3dErr){ window.__f3dErr = String(e && e.stack || e); console.error(e); } } });
 function frame(){
   const dt = Math.min(.05, clock.getDelta()), t = clock.elapsedTime;
@@ -933,9 +935,11 @@ function frame(){
   }
   clearCol.copy(GROUND).lerp(NIGHT, dark.k);
   grain.uniforms.uTime.value = t;
-  if (!views.some(v => v.on)){   // only the plain ground shows: skip bloom, SMAA and grain
-    renderer.setRenderTarget(null); renderer.setClearColor(clearCol, 1); renderer.clear(); return;
+  if (!views.some(v => v.on)){   // only the plain ground shows: skip bloom, SMAA and grain, and draw nothing while it stays the same
+    if (!idleDrawn || !idleCol.equals(clearCol)){ renderer.setRenderTarget(null); renderer.setClearColor(clearCol, 1); renderer.clear(); idleCol.copy(clearCol); idleDrawn = true; }
+    return;
   }
+  idleDrawn = false;
   composer.render(dt);
   adapt(dt);
 }
@@ -956,5 +960,5 @@ function adapt(dt){
 }
 // Resize the GL buffers at once when the width changes; height-only changes (phone address bar) wait until scrolling settles.
 let gw = innerWidth, gTo = 0;
-const glSize = () => { renderer.setSize(innerWidth, innerHeight, false); composer.setSize(innerWidth, innerHeight); bloom.setSize(innerWidth / BLOOM_DIV, innerHeight / BLOOM_DIV); };
+const glSize = () => { idleDrawn = false; renderer.setSize(innerWidth, innerHeight, false); composer.setSize(innerWidth, innerHeight); bloom.setSize(innerWidth / BLOOM_DIV, innerHeight / BLOOM_DIV); };
 addEventListener('resize', () => { clearTimeout(gTo); if (innerWidth !== gw){ gw = innerWidth; glSize(); } else gTo = setTimeout(glSize, 400); });

@@ -20,7 +20,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@300;400;500&family=Inter:wght@400;500&family=JetBrains+Mono:wght@400&display=swap">
-<link rel="stylesheet" href="css/pages.css?v=20261204122216">
+<link rel="stylesheet" href="css/pages.css?v=20261206030057">
 </head>
 <body>
 <script>(function(){ var r = document.documentElement, t = null; r.classList.add('js'); try { t = localStorage.getItem('f3d-theme'); } catch (e){} if (t === 'dark') r.classList.add('dark'); })();   // light unless the visitor chose dark, the same default as the home page (same key as the home page)</script>
@@ -32,7 +32,7 @@
 </header>
 <main class="wrap">
   <section class="hero"><picture><source type="image/avif" srcset="assets/images/orbit_bg.avif"><img class="hero-bg" src="assets/images/orbit_bg.webp" alt="" aria-hidden="true" decoding="async"></picture>
-    <div class="kicker"><span class="eyes" aria-hidden="true"><i></i><i></i></span>Last updated 3 December 2026</div>
+    <div class="kicker"><span class="eyes" aria-hidden="true"><i></i><i></i></span>Last updated 6 December 2026</div>
     <h1>Your privacy, <em>clearly explained.</em></h1>
     <p class="lead">How Frame3D handles your browsing data, permissions and diagnostics, what this website loads, and the open-source work it is built on.</p>
     <nav class="toc" aria-label="On this page"><a href="#privacy">Privacy</a><a href="#website">This website</a><a href="#credits">Credits &amp; licences</a><a href="#trademarks">Trademarks</a></nav>
@@ -54,15 +54,20 @@
       <li><b>Depth models.</b> The first time a depth model is needed, it is downloaded from GitHub or Hugging Face.</li>
       <li><b>Updates.</b> The version installed from GitHub checks GitHub for a newer release. Store versions are updated by Meta instead.</li>
     </ul>
-    <p>Frame3D does not sell or share your browsing data. It uploads nothing unless you turn on problem reports (see Diagnostics).</p>
+    <p>Frame3D does not sell or share your browsing data. Problem reports leave the headset only if you enter your own GitHub access token on the headset (see Diagnostics).</p>
     <h3>Camera, microphone and location</h3>
     <p>When a website asks for the camera, microphone or your location, Frame3D denies it unless you allow it. Voice commands are used only when you start them.</p>
     <h3>Diagnostics</h3>
     <p>A diagnostic summary is made only when you press <b>Export diagnostic summary</b> in Settings. It is saved as a file on your headset and holds the app version and general app state. You decide whether to share it.</p>
-    <p><b>Problem reports</b> are off by default. If you turn them on in Settings &gt; Diagnostics (or turn on developer mode), Frame3D sends a short text report by itself when something goes wrong, such as a freeze or a stalled video, and after some video and VR sessions. Reports go to a GitHub repository set up with an access token you enter on the headset. A report holds the app version, settings, performance numbers and the <b>domains</b> of sites in use (for example youtube.com). It never holds full web addresses, page titles, history, cookies or screenshots, and nothing about sites is noted while a private tab is open. Turn it off at any time in the same place.</p>
+    <p><b>Problem reports on the headset.</b> Frame3D watches its own health. When something goes wrong, such as a freeze or a stalled video, it writes a short text report to the <b>Download/Frame3D/evidence</b> folder on your headset. This happens for every user and stays on the headset.</p>
+    <p><b>Automatic session reports</b> after some video and VR sessions are off by default. They are made only with developer mode on, or with <b>Automatic reports</b> turned on in Settings &gt; Diagnostics.</p>
+    <p><b>Nothing is uploaded</b> unless you enter your own GitHub access token on the headset. Only then are reports sent, to the GitHub repository that token gives access to. Without a token they stay in the folder above.</p>
+    <p>A report holds the app version, settings, performance numbers and the <b>domains</b> of sites in use (for example youtube.com). It never holds full web addresses, page titles, history, cookies or screenshots. Nothing about sites is recorded while a private tab is open, and what you said in voice commands is left out unless developer mode is on.</p>
+    <p>A speed test of the headset's AI chip runs on its own only in developer mode, and only while the headset is idle.</p>
     <h3>Your controls</h3>
     <ul>
       <li>Clear history and the download list in Settings.</li>
+      <li>Delete the reports in <b>Download/Frame3D/evidence</b> at any time, and turn off Automatic reports in Settings &gt; Diagnostics.</li>
       <li>Use private browsing, or clear browsing data when you exit.</li>
       <li>Uninstalling Frame3D, or clearing its storage, removes everything the app stored. Files you downloaded are kept in the headset's Downloads folder until you delete them.</li>
     </ul>

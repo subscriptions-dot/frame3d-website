@@ -13,6 +13,12 @@
   window.addEventListener('error', e => { F3D.err = String(e.message || e.type); }, true);
   let gl = null;
   try { const c = document.createElement('canvas'); gl = c.getContext('webgl2') || c.getContext('webgl'); } catch (e) {}
+  // Light tier for headsets (Quest browser, Frame3D's own Gecko view, Wolvic) and other mobile GPUs: the full
+  // page took ~1.3 GB of graphics memory inside Frame3D on Quest 3 (5 Dec report). ?lite=1 / ?lite=0 force it.
+  let gpu = ''; try { const di = gl && gl.getExtension('WEBGL_debug_renderer_info'); gpu = gl ? String(gl.getParameter(di ? di.UNMASKED_RENDERER_WEBGL : gl.RENDERER)) : ''; } catch (e) {}
+  const ua = navigator.userAgent, qs = location.search;
+  F3D.lite = /[?&]lite=1/.test(qs) || (!/[?&]lite=0/.test(qs) && (/OculusBrowser|Quest|Pacific|Wolvic|Frame3D/i.test(ua) || (/Android|Linux/.test(ua) && /Adreno|Mali|PowerVR/i.test(gpu))));
+  F3D.gpu = gpu;
   if (gl) { const lose = gl.getExtension('WEBGL_lose_context'); lose && lose.loseContext(); }
   F3D.webgl = !!gl;
   function liftLoader(){
