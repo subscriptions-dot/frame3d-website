@@ -56,10 +56,10 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@200;300;400;500;600&family=Inter:wght@400;500&family=JetBrains+Mono:wght@400;500&display=swap" media="print" onload="this.media='all'">
 <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@200;300;400;500;600&family=Inter:wght@400;500&family=JetBrains+Mono:wght@400;500&display=swap"></noscript>
 <script>try{var t=localStorage.getItem("f3d-theme");if(t==="dark")document.documentElement.classList.add("dark")}catch(e){}</script>
-<link rel="stylesheet" href="css/orbit-hero.css?v=20261206030057">
-<link rel="modulepreload" href="js/orbit-hero.js?v=20261206030057">
+<link rel="stylesheet" href="css/orbit-hero.css?v=20261206034747">
+<link rel="modulepreload" href="js/orbit-hero.js?v=20261206034747">
 <link rel="preload" as="image" href="assets/images/orbit_bg.avif" type="image/avif" crossorigin="anonymous">
-<link rel="stylesheet" href="css/style.css?v=20261206030057">
+<link rel="stylesheet" href="css/style.css?v=20261206034747">
 </head>
 <body>
 <canvas id="gl" aria-hidden="true"></canvas>
@@ -106,7 +106,7 @@
     const g = cv && cv.getContext('2d'); if (!g) return;
     const rm = matchMedia('(prefers-reduced-motion: reduce)').matches, K = rm ? .25 : 1;
     const seg = (x, a, b) => Math.max(0, Math.min(1, (x - a) / (b - a))), eo = x => 1 - Math.pow(1 - x, 4), eio = x => x < .5 ? 8 * x ** 4 : 1 - Math.pow(-2 * x + 2, 4) / 2;
-    let W, H; const DPR = /OculusBrowser|Quest|Pacific|Wolvic|Frame3D|Android/i.test(navigator.userAgent) ? 1 : Math.min(2, devicePixelRatio || 1);   // headsets and phones: 1x, it is only streaks
+    let W, H; const DPR = Math.min(/OculusBrowser|Quest|Pacific|Wolvic|Frame3D|Android/i.test(navigator.userAgent) ? 1.5 : 2, devicePixelRatio || 1);   // headsets and phones: at most 1.5x, it is only streaks
     const size = () => { W = cv.width = Math.round(ld.clientWidth * DPR); H = cv.height = Math.round(ld.clientHeight * DPR); }; size(); addEventListener('resize', size);
     const st = []; for (let i = 0; i < 650; i++) st.push({ x: (Math.random() - .5) * 2, y: (Math.random() - .5) * 2, z: Math.random(), c: Math.random() });
     let sp = .15 * K, fade = 1, last = performance.now();
@@ -303,8 +303,8 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/ScrollTrigger.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/lenis@1.1.13/dist/lenis.min.js"></script>
 
-<script src="js/page.js?v=20261206030057"></script>
+<script src="js/page.js?v=20261206034747"></script>
 
-<script type="module" src="js/main.js?v=20261206030057"></script>
+<script type="module" src="js/main.js?v=20261206034747"></script>
 </body>
 </html>
