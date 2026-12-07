@@ -235,7 +235,9 @@ export function initOrbit(root, opts = {}){
   const bloomPass = new UnrealBloomPass(new THREE.Vector2(256, 256), .7, .5, .7); composer.addPass(bloomPass);
   // off screen on a headset: give the post targets back (three makes them again on the next render)
   const freeTargets = () => { if (!LITE) return; [composer.renderTarget1, composer.renderTarget2, bloomPass.renderTargetBright, ...bloomPass.renderTargetsHorizontal, ...bloomPass.renderTargetsVertical].forEach(t => t && t.dispose()); };
-  composer.addPass(new OutputPass());
+  // the last pass draws to the screen: no buffer swap, so the scene always renders into the same MSAA target
+  // and the composer's second copy (2880x1620, 4x MSAA, half float on the Quest panel: ~200 MB) is never made
+  const outPass = new OutputPass(); outPass.needsSwap = false; composer.addPass(outPass);
 
   /* ---------- layout ---------- */
   let W = 1, H = 1, mobile = false;

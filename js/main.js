@@ -10,7 +10,7 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { SMAAPass } from 'three/addons/postprocessing/SMAAPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { Reflector } from 'three/addons/objects/Reflector.js';
-import { initOrbit } from './orbit-hero.js?v=20261206034747';
+import { initOrbit } from './orbit-hero.js?v=20261207101921';
 
 const F = window.F3D, reduce = F.reduce;
 const $ = s => document.querySelector(s);
@@ -33,7 +33,7 @@ if (window.Lenis && (!reduce || touchDev)){
   gsap.ticker.lagSmoothing(0);
   F.lenis = lenis;   // never stopped: the page scrolls while the 3D still loads
 }
-const BUILD = '20261206034747';
+const BUILD = '20261207101921';
 // A heading that waits for its reveal must never stay hidden: a jump (anchor, hash, fast scroll) can skip
 // the trigger, so anything already at or above 88% of the screen is shown.
 function revealCheck(){ document.querySelectorAll('.rl:not(.in)').forEach(el => { if (el.getBoundingClientRect().top < innerHeight * .88) el.classList.add('in'); }); }
@@ -120,8 +120,17 @@ const idle = f => window.requestIdleCallback ? requestIdleCallback(f, { timeout:
 // Timing of every heavy one-off job (main-thread time), also as performance.measure('f3d:…') entries for the
 // profiler. F3D.perfSummary() lists them; long jobs also mark the frames around them as "busy" for adapt().
 const PERF = F.perfLog = [];
+// the section under the middle of the screen, for the logs (Frame3D's problem report keeps page console lines)
+const secNow = () => { const y = innerHeight / 2; for (const el of document.querySelectorAll('main > section, footer')){ const r = el.getBoundingClientRect(); if (r.top <= y && r.bottom >= y) return el.id || el.className.split(' ')[0]; } return '?'; };
+// every 5 s while the page is visible: section, frame times, long frames, draw calls and GPU objects
+{ let fr = [], last = performance.now();
+  const tick = n => { fr.push(n - last); last = n; requestAnimationFrame(tick); }; requestAnimationFrame(tick);
+  setInterval(() => { if (document.hidden || !fr.length){ fr = []; return; } const s = [...fr].sort((a, b) => a - b), q = p => s[Math.min(s.length - 1, Math.floor(s.length * p))];
+    const i = renderer.info;
+    console.info(`[f3d] perf ${secNow()} fps ${(1000 / (s.reduce((a, b) => a + b, 0) / s.length)).toFixed(0)} p50 ${q(.5).toFixed(0)} p95 ${q(.95).toFixed(0)} max ${s[s.length - 1].toFixed(0)} ms long ${s.filter(x => x > 25).length}/${s.length} calls ${i.render.calls} tex ${i.memory.textures} geo ${i.memory.geometries} pr ${PR}`);
+    fr = []; }, 5000); }
 function pm(name, fn){ const t0 = performance.now(); try { return fn(); } finally { const d = performance.now() - t0; PERF.push({ name, ms: +d.toFixed(1), at: Math.round(t0) });
-  if (d > 30) F.busyUntil = performance.now() + 1000; try { performance.measure('f3d:' + name, { start: t0, duration: d }); } catch (e){} } }
+  if (d > 30) F.busyUntil = performance.now() + 1000; if (d > 16) console.info(`[f3d] job ${name} ${d.toFixed(0)} ms in ${secNow()}`); try { performance.measure('f3d:' + name, { start: t0, duration: d }); } catch (e){} } }
 const pmAsync = (name, t0) => { const d = performance.now() - t0; PERF.push({ name, ms: +d.toFixed(1), at: Math.round(t0), async: true }); try { performance.measure('f3d:' + name, { start: t0, duration: d }); } catch (e){} };
 F.perfSummary = () => { const res = performance.getEntriesByType('resource').filter(r => /gltf|\.webp|\.avif/.test(r.name)).map(r => ({ name: 'download:' + r.name.split('/').pop().split('?')[0], ms: Math.round(r.duration), at: Math.round(r.startTime) }));
   return [...res, ...PERF].sort((a, b) => a.at - b.at); };
