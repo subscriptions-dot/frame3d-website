@@ -10,7 +10,7 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { SMAAPass } from 'three/addons/postprocessing/SMAAPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { Reflector } from 'three/addons/objects/Reflector.js';
-import { initOrbit } from './orbit-hero.js?v=20261207101921';
+import { initOrbit } from './orbit-hero.js?v=20261207104437';
 
 const F = window.F3D, reduce = F.reduce;
 const $ = s => document.querySelector(s);
@@ -33,7 +33,7 @@ if (window.Lenis && (!reduce || touchDev)){
   gsap.ticker.lagSmoothing(0);
   F.lenis = lenis;   // never stopped: the page scrolls while the 3D still loads
 }
-const BUILD = '20261207101921';
+const BUILD = '20261207104437';
 // A heading that waits for its reveal must never stay hidden: a jump (anchor, hash, fast scroll) can skip
 // the trigger, so anything already at or above 88% of the screen is shown.
 function revealCheck(){ document.querySelectorAll('.rl:not(.in)').forEach(el => { if (el.getBoundingClientRect().top < innerHeight * .88) el.classList.add('in'); }); }
@@ -143,9 +143,12 @@ const stillFor = ms => performance.now() - Math.max(lastScroll, F.velT || 0) > m
 function whenStill(fn, force){ const go = () => (stillFor(450) || (force && force())) ? fn() : setTimeout(() => idle(go), 150); idle(go); }
 const nearEl = (sel, screens) => () => { const e = $(sel); return !!e && e.getBoundingClientRect().top < innerHeight * screens; };
 function warmLater(){
-  const jobs = [() => { try { pm('render:tunnel-first', () => renderTunnel(screenRT)); } catch (e){ console.warn(e); } }, () => warm(tunScene, tunCam, 'tunnel'), () => warm(tunLogo, tunCam, 'tunnel-mark')];
-  views.forEach((v, i) => { jobs.push(() => warm(v.scene, v.camera, v.name || 'view' + i)); if (v.after) jobs.push(() => warm(v.after, v.camera, (v.name || 'view' + i) + '-after')); });
-  const next = () => { const j = jobs.shift(); if (!j) return; j(); idle(next); };
+  const jobs = [() => pm('compile:post-chain', () => { ca.enabled = true; composer.render(0); ca.enabled = false; idleDrawn = false; }),   // the dive's lens pass, built before you get there
+    () => { try { pm('render:tunnel-first', () => renderTunnel(screenRT)); } catch (e){ console.warn(e); } }, () => warm(tunScene, tunCam, 'tunnel'), () => warm(tunLogo, tunCam, 'tunnel-mark')];
+  views.forEach((v, i) => { jobs.push(() => warm(v.scene, v.camera, v.name || 'view' + i, small && !!v.flat)); if (v.after) jobs.push(() => warm(v.after, v.camera, (v.name || 'view' + i) + '-after')); });
+  if (PAR && ca.fsQuad && ca.fsQuad._mesh) jobs.unshift(() => { const prev = renderer.getRenderTarget(); renderer.setRenderTarget(warmRT); const p = renderer.compileAsync(ca.fsQuad._mesh, tunCam); renderer.setRenderTarget(prev); return p; });   // the lens pass's shader, built off-thread before its first use
+  // one job, then a short breather: never several heavy jobs in a row while the hero is animating
+  const next = () => { const j = jobs.shift(); if (!j) return; Promise.resolve(j()).catch(e => console.warn(e)).then(() => setTimeout(() => idle(next), 120)); };
   idle(next);
 }
 function finishLoader(){
@@ -201,17 +204,24 @@ function loadDeferred(){ deferred.splice(0).forEach(([t, u]) => imgLoader.load(u
 const pmrem = new THREE.PMREMGenerator(renderer);
 // Upload every texture and shader of a scene once, off screen, so the first time a section scrolls in it does not stall.
 const warmRT = new THREE.WebGLRenderTarget(64, 64);
-function warm(scene, cam, name = 'scene'){
+// Chrome and Safari on a computer build shaders off the page's thread when asked through compileAsync. Quest's browser can't.
+const PAR = renderer.extensions.has('KHR_parallel_shader_compile');
+function warm(scene, cam, name = 'scene', toScreen = false){   // toScreen: drawn straight to the canvas (flat views in the small tier)
   try {
     pm('upload:' + name, () => scene.traverse(o => { const ms = o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : [];
       ms.forEach(m => { for (const k in m){ const v = m[k]; if (v && v.isTexture) renderer.initTexture(v); }
         if (m.uniforms) for (const k in m.uniforms){ const v = m.uniforms[k].value; if (v && v.isTexture) renderer.initTexture(v); } }); }));
     // compile() skips hidden objects, so show everything for a moment (shards, light core, web) and put it back
     const hid = []; scene.traverse(o => { if (!o.visible){ hid.push(o); o.visible = true; } });
-    pm('compile:' + name, () => renderer.compile(scene, cam));
-    pm('first-frame:' + name, () => { const prev = renderer.getRenderTarget(); renderer.setRenderTarget(warmRT); renderer.render(scene, cam); renderer.setRenderTarget(prev); });
-    hid.forEach(o => o.visible = false);
+    const first = () => pm('first-frame:' + name, () => { hid.forEach(o => o.visible = true); const prev = renderer.getRenderTarget(); renderer.setRenderTarget(warmRT); renderer.render(scene, cam); renderer.setRenderTarget(prev); hid.forEach(o => o.visible = false); });
+    if (PAR){   // the GPU driver builds the shaders on its own threads; the page keeps animating meanwhile
+      const t0 = performance.now(); let p; pm('compile-start:' + name, () => { const prev = renderer.getRenderTarget(); renderer.setRenderTarget(toScreen ? null : warmRT); p = renderer.compileAsync(scene, cam); renderer.setRenderTarget(prev); }); hid.forEach(o => o.visible = false);
+      return p.then(() => new Promise(r => idle(() => { pmAsync('compile:' + name, t0); try { first(); } catch (e){ console.warn(e); } r(); })));
+    }
+    pm('compile:' + name, () => { const prev = renderer.getRenderTarget(); renderer.setRenderTarget(toScreen ? null : warmRT); renderer.compile(scene, cam); renderer.setRenderTarget(prev); });   // the variant drawn into a target, as the composer does. Quest: no parallel compile, this blocks; whenStill picks the moment
+    hid.forEach(o => o.visible = false); first();
   } catch (e){ console.warn(e); }
+  return Promise.resolve();
 }
 const envTex = pm('envmap', () => pmrem.fromScene(new RoomEnvironment(renderer), .04).texture);
 
@@ -442,10 +452,14 @@ const web = new THREE.InstancedMesh(box, webMat, RN * RS * 2); web.frustumCulled
   }
 }
 // a soft mirror floor (desktop): the corridor reflects in it
-let mirror = null;
+let mirror = null, reflecting = false;
 if (!mobile){
   mirror = new THREE.Group(); tunScene.add(mirror);
-  const mk = (gw, gh, rot, pos, tint, res) => { const m = new Reflector(new THREE.PlaneGeometry(gw, gh), { textureWidth: res, textureHeight: res, color: tint }); m.rotation.set(...rot); m.position.set(...pos); mirror.add(m); };
+  const mk = (gw, gh, rot, pos, tint, res) => { const m = new Reflector(new THREE.PlaneGeometry(gw, gh), { textureWidth: res, textureHeight: res, color: tint }); m.rotation.set(...rot); m.position.set(...pos); mirror.add(m);
+    // three's Reflector has no guard against other mirrors: inside the floor's reflection the ceiling and walls each
+    // rendered the whole corridor again (and again inside those), many full scene passes a frame. That was the
+    // dive's 33 ms frames. A mirror seen inside another mirror now shows its texture from the last frame instead.
+    const own = m.onBeforeRender; m.onBeforeRender = function(...a){ if (reflecting && !F.dbg.recurse) return; reflecting = true; try { own.apply(this, a); } finally { reflecting = false; } }; };
   mk(TUN.W - .05, TUN.L, [-Math.PI / 2, 0, 0], [0, -TUN.H / 2 + .005, -TUN.L / 2 + 4], 0x5560A8, 512);   // floor
   mk(TUN.W - .05, TUN.L, [Math.PI / 2, 0, 0], [0, TUN.H / 2 - .005, -TUN.L / 2 + 4], 0x2E3570, 256);     // ceiling
   mk(TUN.L, TUN.H - .05, [0, Math.PI / 2, 0], [-TUN.W / 2 + .005, 0, -TUN.L / 2 + 4], 0x2E3570, 256);   // left wall
@@ -473,7 +487,7 @@ const core = new THREE.Sprite(new THREE.SpriteMaterial({ map: coreTex, blending:
 let tunMirrorOn = true;
 function placeTunnel(travel, twist, warp = 0){
   STREAM.uTravel.value = travel; STREAM.uTwist.value = twist;
-  rails.visible = twist < .05; if (mirror) mirror.visible = twist < .35 && tunMirrorOn;
+  rails.visible = twist < .05; if (mirror) mirror.visible = twist < .35 && tunMirrorOn && !F.dbg.noMirror;
   beamMat.opacity = 1 - twist * .85;
   web.visible = twist > .02; webMat.opacity = twist;
   tunBG.copy(FOG0).lerp(FOG1, twist).lerp(FOG2, warp); tunScene.fog.color.copy(tunBG); tunScene.fog.near = 4 - warp * 2.5; tunScene.fog.far = 34 - warp * 16;
@@ -674,7 +688,8 @@ addView($('#dive-stage'), oofScene, oofCam, function(t, dt){
   fitCam(oofCam, b, 30);
   const FZ = fillZ(oofCam), FOV_IN = fillFov(oofCam, FZ);
   // the screen is drawn at the window's own sharpness while it is big, so nothing sharpens at the swap
-  const want = p < .8 ? Math.max(1024, Math.min(RT_MAX, Math.ceil(Math.max(b.width, b.height * screenAsp) * PR / .96 / 64) * 64)) : 1024;   // one size for the whole zoom: no resize half way, no upscaled picture at the end
+  let want = p < .8 ? Math.max(1024, Math.min(RT_MAX, Math.ceil(Math.max(b.width, b.height * screenAsp) * PR / .96 / 64) * 64)) : 1024;   // one size for the whole zoom: no resize half way, no upscaled picture at the end
+  if (F.dbg.rtCap) want = Math.min(want, F.dbg.rtCap);
   if (want !== rtW){ rtW = want; screenRT.setSize(rtW, Math.round(rtW / screenAsp)); }
   if (inside){
     this.scene = tunScene; this.camera = tunCam; this.after = tunLogo;
@@ -742,7 +757,7 @@ function loadQuest(){ const tL = performance.now(); lazyGltf.load('assets/models
   g.scene.traverse(o => { if (o.isMesh && o.material){ o.material.envMapIntensity = .2; if (o.material.color && o.material.color.getHSL({}).l > .7) o.material.color.multiplyScalar(.62); if ('clearcoat' in o.material){ o.material.clearcoat = Math.max(o.material.clearcoat, .8); o.material.clearcoatRoughness = .05; } } });
   fin.mixer = new THREE.AnimationMixer(g.scene);
   g.animations.forEach(c => { fin.mixer.clipAction(c).play(); fin.dur = Math.max(fin.dur, c.duration); });
-  whenStill(() => { warm(qScene, qCam, 'quest'); qView.ready = true; }, nearEl('#get', 1.2));
+  whenStill(() => { warm(qScene, qCam, 'quest').then(() => { qView.ready = true; }); }, nearEl('#get', 1.2));
 }); }
 ScrollTrigger.create({ trigger: '#get', start: 'top bottom', end: 'bottom bottom', scrub: true, onUpdate: s => fin.p = s.progress });
 let dragging = false, px0 = 0; const qs = $('#quest-stage');
@@ -848,16 +863,26 @@ function ribbon(host, build){
       dPath.style.strokeDasharray = `${dLen} ${dLen + th * 2}`; dPath.style.strokeDashoffset = dLen * (1 - U.uProg.value);
       return;
     }
-    path.setAttribute('d', d); svg.appendChild(path); svg.style.cssText = 'position:absolute;width:0;height:0;visibility:hidden'; document.body.appendChild(svg);
-    const L = path.getTotalLength(), N = Math.min(3000, Math.max(800, Math.round(L / 2))), pos = [], aL = [], aS = [], idx = [];
+    // The same curve as the path above, walked by arc length in plain JS. It used to ask an SVG path for up to
+    // 9000 points (getPointAtLength walks the whole path each time): about 0.7 s of frozen page while the hero
+    // was starting, the "one second stop" at the top. Same points to well under a pixel.
+    const cx = [P[0][0]], cy = [P[0][1]];
+    for (let i = 0; i < P.length - 1; i++){ const p0 = P[i - 1] || P[i], p1 = P[i], p2 = P[i + 1], p3 = P[i + 2] || p2;
+      const ax = p1[0], ay = p1[1], bx = p1[0] + (p2[0] - p0[0]) / 6, by = p1[1] + (p2[1] - p0[1]) / 6, ex = p2[0] - (p3[0] - p1[0]) / 6, ey = p2[1] - (p3[1] - p1[1]) / 6, fx = p2[0], fy = p2[1];
+      const steps = Math.max(12, Math.ceil((Math.hypot(bx - ax, by - ay) + Math.hypot(ex - bx, ey - by) + Math.hypot(fx - ex, fy - ey)) / 1.5));
+      for (let s = 1; s <= steps; s++){ const t = s / steps, u = 1 - t, w0 = u * u * u, w1 = 3 * u * u * t, w2 = 3 * u * t * t, w3 = t * t * t;
+        cx.push(w0 * ax + w1 * bx + w2 * ex + w3 * fx); cy.push(w0 * ay + w1 * by + w2 * ey + w3 * fy); } }
+    const cum = new Float64Array(cx.length); for (let k = 1; k < cx.length; k++) cum[k] = cum[k - 1] + Math.hypot(cx[k] - cx[k - 1], cy[k] - cy[k - 1]);
+    const at = l => { let lo = 0, hi = cum.length - 1; while (hi - lo > 1){ const m = (lo + hi) >> 1; if (cum[m] <= l) lo = m; else hi = m; }
+      const f = cum[hi] > cum[lo] ? (l - cum[lo]) / (cum[hi] - cum[lo]) : 0; return { x: cx[lo] + (cx[hi] - cx[lo]) * f, y: cy[lo] + (cy[hi] - cy[lo]) * f }; };
+    const L = cum[cum.length - 1], N = Math.min(3000, Math.max(800, Math.round(L / 2))), pos = [], aL = [], aS = [], idx = [];
     for (let i = 0; i < N; i++){
-      const l = L * i / (N - 1), q = path.getPointAtLength(l), q2 = path.getPointAtLength(Math.min(L, l + 2)), q1 = path.getPointAtLength(Math.max(0, l - 2));
+      const l = L * i / (N - 1), q = at(l), q2 = at(Math.min(L, l + 2)), q1 = at(Math.max(0, l - 2));
       let tx = q2.x - q1.x, ty = q2.y - q1.y; const tl = Math.hypot(tx, ty) || 1; tx /= tl; ty /= tl;
       const nx = -ty * ext / 2, ny = tx * ext / 2;
       pos.push(q.x + nx, q.y + ny, 0, q.x - nx, q.y - ny, 0); aL.push(l, l); aS.push(1, -1);
       if (i < N - 1){ const k = i * 2; idx.push(k, k + 1, k + 2, k + 1, k + 3, k + 2); }
     }
-    svg.remove();
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('aL', new THREE.Float32BufferAttribute(aL, 1)); g.setAttribute('aS', new THREE.Float32BufferAttribute(aS, 1)); g.setIndex(idx);
     mesh.geometry.dispose(); mesh.geometry = g; U.uLen.value = L; U.uHW.value = th / 2;
@@ -964,9 +989,9 @@ if (!reduce && F.fine){
 document.documentElement.classList.add('gl-ready');
 const clock = new THREE.Clock();
 const idleCol = new THREE.Color(); let idleDrawn = false;
-gsap.ticker.add(() => { try { frame(); } catch (e){ if (!window.__f3dErr){ window.__f3dErr = String(e && e.stack || e); console.error(e); } } });
+gsap.ticker.add(() => { const f0 = performance.now(); try { frame(); } catch (e){ if (!window.__f3dErr){ window.__f3dErr = String(e && e.stack || e); console.error(e); } } F.lastFrameMs = performance.now() - f0; });
 function frame(){
-  const dt = Math.min(.05, clock.getDelta()), t = clock.elapsedTime;
+  const dt = Math.min(.05, clock.getDelta()), t = F.dbg.tFix ?? clock.elapsedTime;   // tFix: frozen time, for same-frame test shots
   if (!lenis) F.vel *= .9;
   for (const v of views){
     v.rect = v.el.getBoundingClientRect();
@@ -975,6 +1000,7 @@ function frame(){
   }
   clearCol.copy(GROUND).lerp(NIGHT, dark.k);
   grain.uniforms.uTime.value = t;
+  if (F.dbg.noBloom !== undefined) bloom.enabled = !F.dbg.noBloom;
   if (!views.some(v => v.on)){   // only the plain ground shows: skip bloom, SMAA and grain, and draw nothing while it stays the same
     if (!idleDrawn || !idleCol.equals(clearCol)){ renderer.setRenderTarget(null); renderer.setClearColor(clearCol, 1); renderer.clear(); idleCol.copy(clearCol); idleDrawn = true; }
     return;
@@ -992,20 +1018,11 @@ function frame(){
   composer.render(dt);
   adapt(dt);
 }
-// Slow machine: lower the pixel ratio a step while frames stay slow, and raise it again once they are fast.
-// Never touches SMAA, bloom, grain or textures. Single hitches (over 250 ms) and the second after a heavy
-// job (F.busyUntil) are not counted, so loading never causes a downgrade.
-const PR_MAX = PR; let aT = 0, aN = 0, aSlow = 0, aFast = 0;
-function adapt(dt){
-  if (!finished || document.hidden || dt > .25 || performance.now() < (F.busyUntil || 0)) return;
-  aT += dt; aN++; if (aT < 2) return;
-  const avg = aT / aN; aT = aN = 0;
-  aSlow = avg > 1 / 40 ? aSlow + 1 : 0; aFast = avg < 1 / 55 ? aFast + 1 : 0;
-  let pr = PR;
-  if (aSlow >= 2 && PR > 1){ pr = Math.max(1, PR - .25); aSlow = 0; }            // 4 s slow: one step down
-  else if (aFast >= 3 && PR < PR_MAX){ pr = Math.min(PR_MAX, PR + .25); aFast = 0; }   // 6 s fast: one step back up
-  if (pr !== PR){ PR = pr; renderer.setPixelRatio(PR); composer.setPixelRatio(PR); composer.setSize(innerWidth, innerHeight); bloom.setSize(innerWidth / BLOOM_DIV, innerHeight / BLOOM_DIV); if (smaa) smaa.setSize(innerWidth * PR, innerHeight * PR); idleDrawn = false; }
-}
+// No automatic quality steps any more. Changing the pixel ratio re-creates the canvas and every post-process
+// target (a 200-300 ms stall each time), and the slow frames of the dive made it step down and up again right
+// there: that was the stutter under "Where flat pages become places." The owner wants the full look always.
+function adapt(){}
+F.dbg = F.dbg || {}; F.renderer = renderer;   // debug handle (programs, memory) for the logs and tests
 // Resize the GL buffers at once when the width changes; height-only changes (phone address bar) wait until scrolling settles.
 let gw = innerWidth, gTo = 0;
 const glSize = () => { idleDrawn = false; renderer.setSize(innerWidth, innerHeight, false); composer.setSize(innerWidth, innerHeight); bloom.setSize(innerWidth / BLOOM_DIV, innerHeight / BLOOM_DIV); };
