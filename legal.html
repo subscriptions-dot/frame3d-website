@@ -20,7 +20,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@300;400;500&family=Inter:wght@400;500&family=JetBrains+Mono:wght@400&display=swap">
-<link rel="stylesheet" href="css/pages.css?v=20261207104437">
+<link rel="stylesheet" href="css/pages.css?v=20261214180203">
 </head>
 <body>
 <script>(function(){ var r = document.documentElement, t = null; r.classList.add('js'); try { t = localStorage.getItem('f3d-theme'); } catch (e){} if (t === 'dark') r.classList.add('dark'); })();   // light unless the visitor chose dark, the same default as the home page (same key as the home page)</script>
@@ -32,14 +32,14 @@
 </header>
 <main class="wrap">
   <section class="hero"><picture><source type="image/avif" srcset="assets/images/orbit_bg.avif"><img class="hero-bg" src="assets/images/orbit_bg.webp" alt="" aria-hidden="true" decoding="async"></picture>
-    <div class="kicker"><span class="eyes" aria-hidden="true"><i></i><i></i></span>Last updated 6 December 2026</div>
+    <div class="kicker"><span class="eyes" aria-hidden="true"><i></i><i></i></span>Last updated 14 December 2026</div>
     <h1>Your privacy, <em>clearly explained.</em></h1>
     <p class="lead">How Frame3D handles your browsing data, permissions and diagnostics, what this website loads, and the open-source work it is built on.</p>
     <nav class="toc" aria-label="On this page"><a href="#privacy">Privacy</a><a href="#website">This website</a><a href="#credits">Credits &amp; licences</a><a href="#trademarks">Trademarks</a></nav>
   </section>
   <section class="panel" id="privacy">
     <h2>Privacy</h2>
-    <p>Frame3D is a web browser for Meta Quest. It has <b>no Frame3D account, no cloud sync and no analytics</b>. What Frame3D stores stays on your headset. The websites you open still see your visit, as in any browser (below).</p>
+    <p>Frame3D is a web browser for Meta Quest. It has <b>no Frame3D account, no cloud sync, no ads and no analytics</b>. Your browsing stays on your headset. What does leave it is listed below: crash reports (which you can turn off), downloads Frame3D needs, and what any browser sends to the websites you open.</p>
     <h3>What stays on your headset</h3>
     <ul>
       <li>Browsing history, bookmarks, open tabs, saved Spaces and settings.</li>
@@ -52,21 +52,30 @@
       <li><b>The websites you open.</b> Like any browser, Frame3D connects to the sites you visit. They may use cookies and collect data under their own privacy policies.</li>
       <li><b>Add-ons.</b> When you install an add-on or theme from addons.mozilla.org, it is downloaded from Mozilla's servers.</li>
       <li><b>Depth models.</b> The first time a depth model is needed, it is downloaded from GitHub or Hugging Face.</li>
-      <li><b>Updates.</b> The version installed from GitHub checks GitHub for a newer release. Store versions are updated by Meta instead.</li>
+      <li><b>Spaces.</b> The 3D spaces (such as Aurora and the Lounge) are downloaded from GitHub the first time you open them, and when a new version is out.</li>
+      <li><b>Speech model.</b> The first time you use voice, the speech recognition model is downloaded. Voice in the Meta Store version is then recognised on the headset; your voice is not sent anywhere.</li>
+      <li><b>Voice in the GitHub version.</b> The version installed from GitHub may send the recording of a voice command to Groq or Meta's Wit.ai to turn it into text, only while you hold to talk.</li>
+      <li><b>Crash reports.</b> See Crash reports below.</li>
+      <li><b>Updates.</b> The version installed from GitHub checks GitHub for a newer release. The Meta Store version is updated by Meta instead.</li>
     </ul>
-    <p>Frame3D does not sell or share your browsing data. Problem reports leave the headset only if you enter your own GitHub access token on the headset (see Diagnostics).</p>
+    <p>A download from GitHub, Hugging Face or Mozilla is an ordinary web request: that service sees your IP address, as with any download. Frame3D does not sell or share your data, and uses none of it for ads.</p>
     <h3>Camera, microphone and location</h3>
     <p>When a website asks for the camera, microphone or your location, Frame3D denies it unless you allow it. Voice commands are used only when you start them.</p>
+    <h3>Crash reports</h3>
+    <p>When Frame3D crashes or freezes, it sends a crash report to <a href="https://sentry.io" target="_blank" rel="noopener">Sentry</a>, a crash reporting service, on servers in the EU. A crash report holds the device model, the Android and app version, and where in Frame3D's code the problem happened. Every web address in it is cut down to the site's name (for example youtube.com). It never holds full addresses, page content, history, cookies, screenshots or your voice, and no account or name.</p>
+    <p>Crash reports are on by default. Turn them off at any time in <b>Settings &gt; Report a problem</b>. We keep them only to fix bugs; they are deleted within 90 days.</p>
+    <p><b>Report a problem.</b> In the Meta Store version, when you send a report yourself, it goes to Sentry the same way: your note, the report text (addresses cut to the site), and a screenshot only if you choose to attach one.</p>
     <h3>Diagnostics</h3>
     <p>A diagnostic summary is made only when you press <b>Export diagnostic summary</b> in Settings. It is saved as a file on your headset and holds the app version and general app state. You decide whether to share it.</p>
     <p><b>Problem reports on the headset.</b> Frame3D watches its own health. When something goes wrong, such as a freeze or a stalled video, it writes a short text report to the <b>Download/Frame3D/evidence</b> folder on your headset. This happens for every user and stays on the headset.</p>
     <p><b>Automatic session reports</b> after some video and VR sessions are off by default. They are made only with developer mode on, or with <b>Automatic reports</b> turned on in Settings &gt; Diagnostics.</p>
-    <p><b>Nothing is uploaded</b> unless you enter your own GitHub access token on the headset. Only then are reports sent, to the GitHub repository that token gives access to. Without a token they stay in the folder above.</p>
+    <p>These reports in the folder are <b>not uploaded</b>. In the version installed from GitHub, they are sent only if you enter your own GitHub access token on the headset, and only to the GitHub repository that token gives access to.</p>
     <p>A report holds the app version, settings, performance numbers and the <b>domains</b> of sites in use (for example youtube.com). It never holds full web addresses, page titles, history, cookies or screenshots. Nothing about sites is recorded while a private tab is open, and what you said in voice commands is left out unless developer mode is on.</p>
     <p>A speed test of the headset's AI chip runs on its own only in developer mode, and only while the headset is idle.</p>
     <h3>Your controls</h3>
     <ul>
       <li>Clear history and the download list in Settings.</li>
+      <li>Turn off crash reports in Settings &gt; Report a problem.</li>
       <li>Delete the reports in <b>Download/Frame3D/evidence</b> at any time, and turn off Automatic reports in Settings &gt; Diagnostics.</li>
       <li>Use private browsing, or clear browsing data when you exit.</li>
       <li>Uninstalling Frame3D, or clearing its storage, removes everything the app stored. Files you downloaded are kept in the headset's Downloads folder until you delete them.</li>
@@ -74,7 +83,7 @@
     <h3>Children</h3>
     <p>Frame3D is not directed at children under 13.</p>
     <h3>Contact</h3>
-    <p>Questions about privacy, or a request about your data: open an issue on the <a href="https://github.com/subscriptions-dot/frame3d-releases/issues" target="_blank" rel="noopener">Frame3D releases page</a>. Because Frame3D keeps no account and no server copy of your data, there is nothing stored with us to delete.</p>
+    <p>Questions about privacy, or a request about your data: write to <a href="mailto:frame3d.support@gmail.com">frame3d.support@gmail.com</a> or open an issue on the <a href="https://github.com/subscriptions-dot/frame3d-releases/issues" target="_blank" rel="noopener">Frame3D releases page</a>. Frame3D keeps no account and no copy of your browsing. Crash reports hold no name or account, so we cannot tell which are yours; they are deleted within 90 days.</p>
   </section>
   <section class="panel" id="website">
     <h2>This website</h2>
